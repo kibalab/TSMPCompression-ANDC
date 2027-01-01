@@ -15,6 +15,37 @@ public static class PaletteProbe
     private const string Asset = "Assets/Fixtures/ProbeSkin.asset";
     private const HumanBodyBones Joint = HumanBodyBones.LeftHand;
 
+    private sealed class CorruptProfile : TSMPPoseCompression
+    {
+        public TSMPPoseCompression source;
+        public override uint FormatId => source.FormatId;
+
+        public override bool TryCreateContext(PoseLayout layout, out PoseCompressionContext context, out string error)
+        {
+            if (!source.TryCreateContext(layout, out context, out error)) return false;
+            context = new CorruptContext(context);
+            return true;
+        }
+    }
+
+    private sealed class CorruptContext : PoseCompressionContext
+    {
+        private readonly PoseCompressionContext _inner;
+        public CorruptContext(PoseCompressionContext inner) => _inner = inner;
+        public override int MaxPacketSize => _inner.MaxPacketSize;
+        public override void Dispose() => _inner.Dispose();
+
+        public override bool TryCompress(PoseData source, byte[] bytes, int offset, int capacity, out int written)
+        {
+            if (!_inner.TryCompress(source, bytes, offset, capacity, out written)) return false;
+            bytes[offset + written - 1] ^= 1;
+            return true;
+        }
+
+        public override bool TryDecompress(byte[] source, int offset, int length, PoseData destination) =>
+            throw new NotSupportedException();
+    }
+
     public static void Run()
     {
         foreach (string shader in new[] { "Hidden/TSMP/ANDC Validate Pose", "Hidden/TSMP/ANDC Pose Palette" })
@@ -65,7 +96,9 @@ public static class PaletteProbe
         var a = PoseLoopback.Rig();
         var b = PoseLoopback.Rig();
         var profile = Profile();
-        a.compression = b.compression = profile;
+        var corrupt = ScriptableObject.CreateInstance<CorruptProfile>();
+        corrupt.source = profile;
+        b.compression = Profile();
         loop.Bind(new TSMPNetworkBehaviour[] { a }, new TSMPNetworkBehaviour[] { b });
         var textures = AssetDatabase.LoadAllAssetsAtPath(Asset).OfType<CustomRenderTexture>().ToArray();
         var gate = textures.Single(t => t.name == "Validated Pose");
@@ -75,19 +108,24 @@ public static class PaletteProbe
         var bind = hand.worldToLocalMatrix * b.transform.localToWorldMatrix;
         var point = b.transform.InverseTransformPoint(hand.position);
         Vector4[] previous = null;
-        for (int step = 0; step < 4; step++)
+        for (int step = 0; step < 6; step++)
         {
-            if (step == 2)
+            a.compression = step == 2 ? corrupt : profile;
+            if (step == 3 || step == 4)
             {
-                profile.maxDegrees = 0.5f;
+                profile.maxDegrees = step == 3 ? 0.5f : 0.25f;
                 profile.Invalidate();
             }
-            if (step == 3) a.compression = null;
+            if (step == 5) a.compression = null;
+            var previousHand = hand.localRotation;
             a.animator.GetBoneTransform(Joint).localRotation *= Quaternion.Euler(7, 9, 5);
             a.animator.GetBoneTransform(HumanBodyBones.LeftUpperArm).localRotation *= Quaternion.Euler(15, 9, 2);
             a.animator.GetBoneTransform(HumanBodyBones.Hips).position += new Vector3(0.01f, 0.02f, 0);
             var pass = loop.Roundtrip();
             while (pass.MoveNext()) yield return 0;
+            Require(b.poseBytes != null && b.poseBytes.Length == a.encodedPoseBytes &&
+                b.poseBytes.SequenceEqual(a.poseBytes.Take(a.encodedPoseBytes)), "stale or altered pose at step " + step);
+            Require(b.poseBytes[0] == (step == 5 ? 4 : CompressionPacket.Marker), "unexpected pose format");
             for (int i = 0; i < 6; i++)
             {
                 gate.Update();
@@ -99,15 +137,20 @@ public static class PaletteProbe
             var rotations = Read(pose);
             var matrices = Read(skin);
             Debug.Log($"ANDC GPU step={step} status={status} hand={rotations[(int)Joint]} skin={matrices[0]}");
-            if (step == 2)
+            if (step == 2 || step == 3)
             {
-                Require(status.w < 0 && previous.SequenceEqual(rotations), "invalid schema was not held");
+                string cause = step == 2 ? "CRC" : "schema";
+                Require(b.lastCompressionError != null && Angle(previousHand, hand.localRotation) < 0.001f,
+                    "CPU accepted invalid " + cause);
+                Require(status.w < 0 && previous.SequenceEqual(rotations), "GPU did not hold pose on invalid " + cause);
                 continue;
             }
+            Require(b.lastCompressionError == null, "receiver error: " + b.lastCompressionError);
+            if (step == 4) Require(!previous.SequenceEqual(rotations), "GPU did not recover");
             previous = rotations;
-            Require(status.w == (step == 3 ? 4 : 1) && matrices[0].w == 6, "palette");
+            Require(status.w == (step == 5 ? 4 : 1) && matrices[0].w == 6, "palette");
             float worst = 0;
-            if (step < 2)
+            if (step < 5)
             {
                 for (int i = 0; i < profile.model.JointCount; i++)
                 {
