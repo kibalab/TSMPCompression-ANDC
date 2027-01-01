@@ -3,10 +3,12 @@
   "displayName": "TSMP Compression: ANDC",
   "version": "0.1.0-preview.1",
   "unity": "2022.3",
-  "description": "Optional ANDC field compression for TSMP.",
+  "description": "ANDC field, pose and array compression profiles for TSMP Core.",
   "author": { "name": "KIBA_Labs" },
   "dependencies": {
-    "com.kibalab.tsmp.core": "1.2.0-beta.1",
     "com.kibalab.andc": "0.2.0-preview.1"
+  },
+  "vpmDependencies": {
+    "com.kibalab.andc": ">=0.2.0-preview.1"
   }
 }

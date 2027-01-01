@@ -1,8 +1,11 @@
 # TSMP Compression: ANDC
 
-Optional compression providers for TSMP. Only this package references both projects.
-Use a TSMP Core checkout with the compression API and ANDC 0.2.0-preview.1.
-Neither the video codec nor the scene encoder needs to be replaced.
+Install **TSMP Core** through UPM or VPM. Core pulls in this adapter, which pulls in
+ANDC. With local checkouts, include all three packages in the project manifest.
+This adapter needs Core's compression API and is not a standalone installation.
+
+Only the adapter assembly references both Core and ANDC. Compression is opt-in;
+you do not need to replace the video codec or the scene encoder.
 
 ## Typed fields
 
