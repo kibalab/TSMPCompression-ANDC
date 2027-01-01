@@ -10,7 +10,7 @@ Use [ANDC](https://github.com/kibalab/ANDC) to compress selected fields, transfo
 
 Start with **Unity 2022.3**, [TSMP Core 1.2.0](https://github.com/kibalab/TSMP-Core/releases/tag/v1.2.0) and a codec such as [Luma4](https://github.com/kibalab/TSMPCodec-Luma4). The adapter is not a standalone codec.
 
-- **[VPM](https://vpm.kiba.red/) or a UPM registry:** Install Core and a codec. If the registry supplies both dependencies, Core pulls in the adapter (`com.kibalab.tsmp.compression.andc`), which pulls in ANDC (`com.kibalab.andc`). Core 1.2.0 and the adapter pin these dependencies to 0.1.0 and 0.2.0 respectively in UPM. VPM treats those versions as minimums.
+- **[VPM](https://vpm.kiba.red/) or a UPM registry:** Install Core and a codec. If the registry supplies both dependencies, Core pulls in the adapter (`com.kibalab.tsmp.compression.andc`), which pulls in ANDC (`com.kibalab.andc`). In VPM, update the adapter to 0.1.1 to request ANDC 0.2.1 or later. In UPM, Core 1.2.0 requests adapter 0.1.0. To use this patch, add adapter 0.1.1 directly to your project. It requests ANDC 0.2.1.
 - **Local UPM packages:** Add [all four package paths](https://kibalab.github.io/TSMP-Core/getting-started/installation/?platform=unity#package-installation) to the project's `Packages/manifest.json` together.
 
 **Update receivers first.** Older decoders can reject an entire frame containing a compressed field. Rebuild receiving shaders before sending new pose formats.

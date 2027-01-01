@@ -10,7 +10,7 @@ TSMP がテクスチャを生成する前に、選択したフィールド、Tra
 
 Unity 2022.3 に [TSMP Core 1.2.0](https://github.com/kibalab/TSMP-Core/releases/tag/v1.2.0) と [Luma4](https://github.com/kibalab/TSMPCodec-Luma4) などのコーデックを導入します。アダプター自体は映像コーデックではありません。
 
-- **[VPM](https://vpm.kiba.red/) または UPM レジストリ**：依存先が登録済みなら、Core がアダプター（`com.kibalab.tsmp.compression.andc`）を、アダプターが ANDC（`com.kibalab.andc`）をインストールします。UPM ではそれぞれ 0.1.0 と 0.2.0 に固定され、VPM ではこれらが最低バージョンです。
+- **[VPM](https://vpm.kiba.red/) または UPM レジストリ**：依存先が登録済みなら、Core がアダプター（`com.kibalab.tsmp.compression.andc`）を、アダプターが ANDC（`com.kibalab.andc`）をインストールします。VPM でアダプターを 0.1.1 に更新すると ANDC 0.2.1 以上を要求します。UPM では Core 1.2.0 がアダプター 0.1.0 を指定するため、このパッチを使うにはプロジェクトにアダプター 0.1.1 を直接追加してください。このバージョンは ANDC 0.2.1 を指定します。
 - **ローカル UPM**：プロジェクトの `Packages/manifest.json` に [4 パッケージのパス](https://kibalab.github.io/TSMP-Core/ja/getting-started/installation/?platform=unity#package-installation)をまとめて追加します。
 
 **受信側から更新してください。** 古いデコーダーは圧縮フィールドが一つでもあるとフレーム全体を拒否する場合があります。新しいポーズ形式を送信する前に受信シェーダーも再ビルドしてください。

@@ -10,7 +10,7 @@ TSMP가 텍스처를 만들기 전에 선택한 필드, Transform 배열, 휴머
 
 Unity 2022.3에서 [TSMP Core 1.2.0](https://github.com/kibalab/TSMP-Core/releases/tag/v1.2.0)과 [Luma4](https://github.com/kibalab/TSMPCodec-Luma4) 같은 코덱을 설치합니다. 이 어댑터는 영상 코덱이 아닙니다.
 
-- **[VPM](https://vpm.kiba.red/) 또는 UPM 레지스트리**: 등록된 패키지가 모두 있으면 Core가 어댑터(`com.kibalab.tsmp.compression.andc`)를, 어댑터가 ANDC(`com.kibalab.andc`)를 설치합니다. UPM 기준으로 각각 0.1.0과 0.2.0이며 VPM에서는 최소 버전입니다.
+- **[VPM](https://vpm.kiba.red/) 또는 UPM 레지스트리**: 등록된 패키지가 모두 있으면 Core가 어댑터(`com.kibalab.tsmp.compression.andc`)를, 어댑터가 ANDC(`com.kibalab.andc`)를 설치합니다. VPM에서 어댑터를 0.1.1로 업데이트하면 ANDC 0.2.1 이상을 요청합니다. UPM에서 Core 1.2.0은 어댑터 0.1.0을 요청하므로 이번 패치를 사용하려면 프로젝트에 어댑터 0.1.1을 직접 추가하세요. 이 버전은 ANDC 0.2.1을 요청합니다.
 - **로컬 UPM**: 프로젝트의 `Packages/manifest.json`에 [네 패키지 경로](https://kibalab.github.io/TSMP-Core/ko/getting-started/installation/?platform=unity#package-installation)를 한 번에 추가하세요.
 
 **수신측부터 업데이트하세요.** 구형 디코더는 압축된 필드 하나만 있어도 프레임 전체를 거부할 수 있습니다. 새 포즈 형식을 보내기 전에 수신 셰이더도 다시 빌드하세요.
