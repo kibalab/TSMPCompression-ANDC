@@ -2,7 +2,11 @@
 
 [English](https://github.com/kibalab/TSMPCompression-ANDC#readme) · [한국어](https://github.com/kibalab/TSMPCompression-ANDC/blob/main/README.ko.md) · [日本語](https://github.com/kibalab/TSMPCompression-ANDC/blob/main/README.ja.md)
 
-TSMP Compression ANDC 0.1.1 → ANDC 0.2.1 | TSMP Core 1.2.0
+```mermaid
+flowchart TD
+    Core["TSMP Core 1.2.0"] -->|VPM| Adapter["TSMP Compression ANDC 0.1.1"]
+    Adapter --> ANDC["ANDC 0.2.1"]
+```
 
 Install Core and a codec on both endpoints. In native Unity select **Compression > New** for a compatible component, or mark a field `[TransSync, Compressable]` and choose **ANDC**. Match profiles and network IDs. Update receivers first. Udon scripts need standard values; compressed playback requires a compatible GPU reader.
 
