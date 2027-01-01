@@ -21,6 +21,44 @@ namespace K13A.TSMP.Compression
             return new PoseLayout(joints, space);
         }
 
+#if UNITY_EDITOR
+        public override void ConfigurePalette(CustomRenderTexture palette, HumanoidRootSyncSpace space,
+            System.Collections.Generic.List<UnityEngine.Object> assets)
+        {
+            var check = Shader.Find("Hidden/TSMP/ANDC Validate Pose");
+            var decode = Shader.Find("Hidden/TSMP/ANDC Pose Palette");
+            if (!check || !decode || !check.isSupported || !decode.isSupported)
+                throw new NotSupportedException("ANDC pose shaders require Shader Model 4.5.");
+            var schema = ANDCShaderLayout.Create(CreateSchema(space));
+            assets.Add(schema);
+            schema.name = "ANDC Pose Schema";
+            var indices = new Texture2D((int)HumanBodyBones.LastBone, 1, TextureFormat.RFloat, false, true)
+                { name = "ANDC Joint Map", filterMode = FilterMode.Point };
+            assets.Add(indices);
+            var values = new float[indices.width];
+            for (int i = 0; i < model.JointCount; i++) values[(int)model.Joint(i)] = i + 1;
+            indices.SetPixelData(values, 0);
+            indices.Apply(false, false);
+            var material = palette.material;
+            var validate = new Material(check) { name = "Check ANDC Pose" };
+            assets.Add(validate);
+            validate.SetVector("_Field", material.GetVector("_Field"));
+            validate.SetTexture("_ANDCSchema", schema);
+            var gate = new CustomRenderTexture(1, 1, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear)
+            {
+                name = "Validated Pose", material = validate, filterMode = FilterMode.Point,
+                updateMode = CustomRenderTextureUpdateMode.Realtime, initializationColor = Color.clear
+            };
+            assets.Add(gate);
+            palette.doubleBuffered = true;
+            material.shader = decode;
+            material.SetTexture("_Validated", gate);
+            material.SetTexture("_ANDCSchema", schema);
+            material.SetTexture("_Joints", indices);
+            material.SetFloat("_RootFlags", space == HumanoidRootSyncSpace.World ? 13 : 5);
+        }
+#endif
+
         public ANDCSchema CreateSchema(HumanoidRootSyncSpace space)
         {
             if (!model || !model.VectorModel)
