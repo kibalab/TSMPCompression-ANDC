@@ -13,6 +13,14 @@ namespace K13A.TSMP.Compression
         public PoseSearch search = PoseSearch.Adaptive;
         public override uint FormatId => 0x43444E41;
 
+        public override PoseLayout GetReceiveLayout(HumanoidRootSyncSpace space)
+        {
+            if (!model || !model.VectorModel) return null;
+            var joints = new HumanBodyBones[model.JointCount];
+            for (int i = 0; i < joints.Length; i++) joints[i] = model.Joint(i);
+            return new PoseLayout(joints, space);
+        }
+
         public ANDCSchema CreateSchema(HumanoidRootSyncSpace space)
         {
             if (!model || !model.VectorModel)
