@@ -8,61 +8,11 @@ using UnityEngine;
 using Object = UnityEngine.Object;
 using static IntegrationProbe;
 
-public sealed class PoseLoopback : IDisposable
+public sealed class PoseLoopback : FieldTestRig, IDisposable
 {
-    private readonly GameObject _controller;
-    public readonly TSMPEncoder Encoder;
-    public readonly TSMPDecoder Decoder;
+    public const string Prefab = "Packages/com.kibalab.tsmp.core/Samples/TSMPController.prefab";
 
-    public PoseLoopback()
-    {
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Packages/com.kibalab.tsmp.core/Samples/TSMPController.prefab");
-        _controller = Object.Instantiate(prefab);
-        var setup = _controller.GetComponentInChildren<TSMPSetup>(true);
-        setup.applyOnValidate = setup.driveEncoderInEditor = false;
-        setup.width = 640;
-        setup.height = 360;
-        setup.blockSize = 8;
-        setup.encoderOutput = RenderTarget(640, 360);
-        setup.payloadByteTexture = RenderTarget(1024, 1);
-        setup.ApplyNow();
-        Encoder = _controller.GetComponentInChildren<TSMPEncoder>(true);
-        Decoder = _controller.GetComponentInChildren<TSMPDecoder>(true);
-        Require(Encoder && Decoder, "setup creation");
-        setup.enabled = false;
-        Encoder.autoEncode = Decoder.applyEveryFrame = false;
-        Decoder.sourceTexture = Encoder.output;
-        Require(Encoder.selectedCodec && Decoder.codecHandlers.Length != 0, "Luma4");
-    }
-
-    private static RenderTexture RenderTarget(int width, int height)
-    {
-        var target = new RenderTexture(width, height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);
-        target.filterMode = FilterMode.Point;
-        target.Create();
-        return target;
-    }
-
-    public void Bind(TSMPNetworkBehaviour[] senders, TSMPNetworkBehaviour[] receivers)
-    {
-        Encoder.bindingTargets = Array.Empty<Component>();
-        Encoder.networkBehaviours = senders;
-        var cache = new Dictionary<Type, TransSyncMetadata.Cache>();
-        var bindings = senders.SelectMany((sender, i) =>
-        {
-            sender.networkId = (ushort)(i + 1);
-            sender.sendMode = SendMode.Always;
-            return TransSyncMetadata.GetOrCreate(cache, sender.GetType()).Fields
-                .Select(field => (sender.networkId, receiver: receivers[i], field));
-        }).ToArray();
-        Decoder.bindingTargets = bindings.Select(b => (Component)b.receiver).ToArray();
-        Decoder.bindingNetworkIds = bindings.Select(b => b.networkId).ToArray();
-        Decoder.bindingVariableHashes = bindings.Select(b => b.field.VariableHash).ToArray();
-        Decoder.bindingValueTypes = bindings.Select(b => (byte)b.field.ValueType).ToArray();
-        Decoder.bindingFieldNames = bindings.Select(b => b.field.FieldInfo.Name).ToArray();
-        Decoder.bindingDirections = new int[bindings.Length];
-        Decoder.bindingPriorities = new int[bindings.Length];
-    }
+    public PoseLoopback() : base(AssetDatabase.LoadAssetAtPath<GameObject>(Prefab)) { }
 
     public IEnumerator<int> Roundtrip()
     {
@@ -92,7 +42,7 @@ public sealed class PoseLoopback : IDisposable
     {
         var output = Encoder.output;
         var bytes = Decoder.payloadByteTexture;
-        Object.DestroyImmediate(_controller);
+        Object.DestroyImmediate(Controller);
         if (!EditorUtility.IsPersistent(output)) Object.DestroyImmediate(output);
         if (!EditorUtility.IsPersistent(bytes)) Object.DestroyImmediate(bytes);
     }
