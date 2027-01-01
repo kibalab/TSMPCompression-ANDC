@@ -1,7 +1,7 @@
 {
   "dependencies": {
     "com.kibalab.tsmp.core": "file:../../../TSMP-Core-main/Packages/com.kibalab.tsmp.core",
-    "com.kibalab.tsmp.codec.luma4": "file:../../../TSMPCodec-Luma4-UnitySupport/Packages/com.kibalab.tsmp.codec.luma4",
+    "com.kibalab.tsmp.codec.luma4": "file:../../../TSMPCodec-Luma4-production-feedback/Packages/com.kibalab.tsmp.codec.luma4",
     "com.unity.ugui": "1.0.0",
     "com.unity.textmeshpro": "3.0.6",
     "com.unity.timeline": "1.7.6",

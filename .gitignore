@@ -4,6 +4,7 @@ Validation~/Logs/
 Validation~/UserSettings/
 Validation~/obj/
 Validation~/Assets/Fixtures*
+Validation~/Assets/TSMPGenerated*
 Validation~/ProjectSettings/*
 !Validation~/ProjectSettings/ProjectVersion.txt
 Validation~/Packages/packages-lock.json
