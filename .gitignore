@@ -1,0 +1,14 @@
+Validation~/Library/
+Validation~/Temp/
+Validation~/Logs/
+Validation~/UserSettings/
+Validation~/obj/
+Validation~/Assets/Fixtures*
+Validation~/ProjectSettings/*
+!Validation~/ProjectSettings/ProjectVersion.txt
+Validation~/Packages/packages-lock.json
+*.csproj
+*.sln
+*.pdb
+.vs/
+.idea/
