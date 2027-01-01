@@ -1,0 +1,22 @@
+{
+  "dependencies": {
+    "com.kibalab.tsmp.core": "file:../../../TSMP-Core-main/Packages/com.kibalab.tsmp.core",
+    "com.kibalab.tsmp.codec.luma4": "file:../../../TSMPCodec-Luma4-UnitySupport/Packages/com.kibalab.tsmp.codec.luma4",
+    "com.unity.ugui": "1.0.0",
+    "com.unity.textmeshpro": "3.0.6",
+    "com.unity.timeline": "1.7.6",
+    "com.unity.modules.animation": "1.0.0",
+    "com.unity.modules.audio": "1.0.0",
+    "com.unity.modules.director": "1.0.0",
+    "com.unity.modules.imgui": "1.0.0",
+    "com.unity.modules.imageconversion": "1.0.0",
+    "com.unity.modules.jsonserialize": "1.0.0",
+    "com.unity.modules.physics": "1.0.0",
+    "com.unity.modules.ui": "1.0.0",
+    "com.unity.modules.uielements": "1.0.0",
+    "com.unity.modules.unitywebrequest": "1.0.0",
+    "com.unity.modules.video": "1.0.0",
+    "com.kibalab.andc": "file:../../../../TNMC/Packages/com.kibalab.andc",
+    "com.kibalab.tsmp.compression.andc": "file:../../Packages/com.kibalab.tsmp.compression.andc"
+  }
+}
