@@ -18,6 +18,22 @@ uint TSMPANDCWord(uint2 origin, uint word)
 #include "Packages/com.kibalab.andc/Shaders/ANDCData.cginc"
 #undef ANDC_WORD
 
+bool TSMPTryGetANDCField(uint channel, uint id, uint hash, uint expectedType, out ANDCFieldView field)
+{
+    field = (ANDCFieldView)0;
+    uint type, format;
+    TSMPByteView body;
+    if (!TSMPTryGetCompressedField(channel, id, hash, type, format, body) ||
+        type != expectedType || format != 0x43444e41u) return false;
+    ANDCView frame;
+    if (!ANDCTryOpen(uint2((channel << 16) | body.length, body.offset), body.length, frame) ||
+        frame.count != 1u || !ANDCCheckCrc(frame)) return false;
+    ANDCFieldView decoded;
+    if (!ANDCTryField(frame, 0u, decoded) || decoded.type != type) return false;
+    field = decoded;
+    return true;
+}
+
 bool TSMPANDCTryOpen(TSMPByteView v, out ANDCView frame)
 {
     frame = (ANDCView)0;
