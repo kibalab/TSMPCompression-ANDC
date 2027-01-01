@@ -31,6 +31,7 @@ public static class IntegrationProbe
 
     public static void Run()
     {
+        CheckInspector();
         var profile = Profile();
         var model = profile.model;
         int n = model.JointCount;
@@ -96,5 +97,35 @@ public static class IntegrationProbe
         rx.Dispose();
         mismatch.Dispose();
         UnityEngine.Object.DestroyImmediate(profile);
+    }
+
+    private static void CheckInspector()
+    {
+        Require(TypeCache.GetTypesDerivedFrom<TSMPPoseCompression>().Contains(typeof(ANDCPoseCompression)), "discovery");
+        var go = new GameObject("Profile selection");
+        string path = AssetDatabase.GenerateUniqueAssetPath("Assets/Fixtures/Profile.asset");
+        try
+        {
+            var sync = go.AddComponent<TSMPNetworkHumanoidPoseSync>();
+            Require(!sync.compression && sync.packetByteLimit == 0 && sync.fallbackToStandard, "legacy defaults");
+            var profile = Profile();
+            AssetDatabase.CreateAsset(profile, path);
+            Require(AssetDatabase.FindAssets("t:TSMPPoseCompression").Contains(AssetDatabase.AssetPathToGUID(path)), "dropdown");
+            using var owner = new SerializedObject(sync);
+            owner.FindProperty("compression").objectReferenceValue = profile;
+            owner.ApplyModifiedPropertiesWithoutUndo();
+            Require(sync.compression == profile, "assignment");
+            int revision = profile.Revision;
+            using var props = new SerializedObject(profile);
+            props.FindProperty("maxDegrees").floatValue = 0.5f;
+            props.ApplyModifiedPropertiesWithoutUndo();
+            Require(profile.Revision != revision, "invalidate");
+            Debug.Log("ANDC Inspector: discovery, asset lookup, assignment and invalidation passed");
+        }
+        finally
+        {
+            UnityEngine.Object.DestroyImmediate(go);
+            AssetDatabase.DeleteAsset(path);
+        }
     }
 }
