@@ -1,0 +1,24 @@
+# Integration checks
+
+Local development snapshot, Unity 2022.3.22f1, Windows x64, Direct3D 11,
+GeForce RTX 4090. Core `8116cd6`, ANDC `1b691ad`, adapter `3c20cd8`,
+Luma4 1.1.0 for all adapter loopbacks. Use the local checkouts, not just the
+version strings in the manifests. These tests do not establish frame rate,
+end-to-end latency or compression ratios for other data sets.
+
+| Phase | Check | Result and follow-up |
+| --- | --- | --- |
+| 1. Optional contract | Core TransSync without the adapter, plus SDK VM | 16 native and 9 VM checks passed. The active byte length drives capacity, snapshots and retries. An over-budget field does not block other fields or RPCs. |
+| 2. Pose provider | `IntegrationProbe.Run`, 180 holdout poses, 51 joints plus Hips | Min/mean/max 124/129.05/134 bytes including the six-byte header. Maximum rotation error 0.24932 degrees at 0.25 degrees requested. Zero managed bytes on the measured thread for 32 warm provider round trips, not the entire Unity pipeline. Corrupt packets and insufficient space were rejected. |
+| 3. Selection | `IntegrationProbe.Run`, editor | Profile discovery, lookup, assignment and cache invalidation passed. Default does not require a provider. |
+| 4. Native loopback | `PoseLoopback.Run`, native encoder, texture, decoder and rig | Standard 333 bytes, two compressed poses 218 and 221 bytes on the animated fixture. These are different poses, not a matched ratio. Tiny budget skipped only pose; a selection mismatch used the standard packet. |
+| 5. GPU | `PaletteProbe.Run` | Maximum GPU vs. CPU joint difference 0.000017 degrees for the two compressed samples. Skinned hand error below 0.002 m. Rejected a damaged packet, held the pose, then read standard v4. A reload issue in derived model weights was fixed in ANDC and retested. |
+| 6. VRChat | Worlds SDK 3.10.4-beta.2, local Windows world | 26 Udon programs including probes, readable scene bundle and two ClientSim pose checks. The initial probe used a guessed root; the corrected test reads the native references. Desktop login is required to verify the same log marker in the actual client. |
+| 7. Arrays | `ArrayProbe.Run`, identical inputs with and without compression | 64 blend shapes: 194 to 161 bytes. 16 local transforms: 643 to 303 bytes. TSMP payload: 879 to 506 bytes including messages. Checked 7 lossless column types, receiver selection, mismatched count, corruption, recovery, small-packet fallback and field deferral. Native and SDK VM receive-policy suites passed 51 and 53 checks respectively. |
+
+The Unity editor printed `Build Finished, Result: Failure` while packaging the
+SDK scene despite the SDK returning a file and launching Build & Test. A separate
+`AssetBundle.LoadFromFile` opened the 374092-byte test bundle and listed exactly
+`Assets/PaletteWorld.unity`. This is not a standalone Player build or proof the
+VRChat client loaded the scene. Until the client logs `[CompressionProbe] PASS two GPU poses`,
+the client check remains open.
