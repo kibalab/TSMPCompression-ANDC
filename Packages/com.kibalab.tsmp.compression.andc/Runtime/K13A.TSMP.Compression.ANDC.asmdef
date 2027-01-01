@@ -1,0 +1,5 @@
+{
+  "name": "K13A.TSMP.Compression.ANDC",
+  "rootNamespace": "K13A.TSMP.Compression",
+  "references": ["K13A.TSMP.Core", "K13A.ANDC"]
+}
