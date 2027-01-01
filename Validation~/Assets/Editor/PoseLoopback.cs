@@ -116,6 +116,7 @@ public sealed class PoseLoopback : IDisposable
             if (test == "Pose") Start(Check());
             if (test == "GPU") Start(PaletteProbe.Check());
             if (test == "Arrays") Start(ArrayProbe.Check());
+            if (test == "Fields") Start(FieldProbe.Check());
         };
     }
 
