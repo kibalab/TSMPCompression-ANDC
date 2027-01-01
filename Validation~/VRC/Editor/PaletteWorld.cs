@@ -20,6 +20,29 @@ public static class PaletteWorld
     public static void Build() => BuildLocal(false);
     public static void Test() => BuildLocal(true);
 
+    public static void VerifyBundle()
+    {
+        var args = Environment.GetCommandLineArgs();
+        int index = Array.IndexOf(args, "-probeWorld");
+        if (index < 0 || index + 1 >= args.Length)
+            throw new ArgumentException("Specify -probeWorld <local .vrcw path>.");
+        CheckScene(args[index + 1]);
+    }
+
+    private static void CheckScene(string path)
+    {
+        var bundle = AssetBundle.LoadFromFile(path);
+        if (!bundle) throw new InvalidDataException("Cannot load world bundle " + path);
+        try
+        {
+            var scenes = bundle.GetAllScenePaths();
+            if (!bundle.isStreamedSceneAssetBundle || scenes.Length != 1)
+                throw new InvalidDataException("Expected one scene in the local world bundle.");
+            Debug.Log("ANDC verified world bundle: " + scenes[0] + " bytes=" + new FileInfo(path).Length);
+        }
+        finally { bundle.Unload(true); }
+    }
+
     public static void Simulate()
     {
         EditorSceneManager.OpenScene("Assets/PaletteWorld.unity");
@@ -133,7 +156,8 @@ public static class PaletteWorld
             else
             {
                 string bundle = await builder.Build();
-                Debug.Log("ANDC local world " + bundle + " bytes=" + new FileInfo(bundle).Length);
+                Debug.Log("ANDC local world " + bundle);
+                CheckScene(bundle);
             }
             EditorApplication.Exit(0);
         }
