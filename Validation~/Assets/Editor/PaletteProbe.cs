@@ -124,7 +124,14 @@ public static class PaletteProbe
             float distance = Vector3.Distance(actual, expected);
             Debug.Log($"ANDC GPU max joint delta={worst:F6} deg, skinned hand delta={distance:F6} m");
             Require(worst < 0.03f && distance < 0.002f, "GPU parity");
-            if (step < 2) ExportFixture(loop.Encoder.output, step);
+            if (step < 2)
+            {
+                var hips = b.animator.GetBoneTransform(HumanBodyBones.Hips);
+                var offset = Quaternion.Inverse(b.transform.rotation) * (hips.position - b.transform.position);
+                var reference = new Vector2(offset.x, hand.localRotation.x);
+                System.IO.File.WriteAllText($"Assets/Fixtures/Frame{step}.json", JsonUtility.ToJson(reference));
+                ExportFixture(loop.Encoder.output, step);
+            }
         }
         Debug.Log("ANDC GPU pose palette and skinning passed");
     }

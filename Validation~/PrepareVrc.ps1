@@ -6,6 +6,9 @@ $ErrorActionPreference = 'Stop'
 if (Test-Path $Project) { throw 'Choose an empty, new validation project path.' }
 $Project = (New-Item -Type Directory -Path $Project).FullName
 Copy-Item -LiteralPath "$Template/ProjectSettings" -Destination $Project -Recurse
+$settings = Join-Path $Project 'ProjectSettings/ProjectSettings.asset'
+$player = [IO.File]::ReadAllText($settings)
+[IO.File]::WriteAllText($settings, $player.Replace('activeInputHandler: 0','activeInputHandler: 2'))
 New-Item -Type Directory "$Project/Packages" | Out-Null
 New-Item -Type Directory "$Project/Assets" | Out-Null
 $manifest = Get-Content -Raw "$Template/Packages/manifest.json" | ConvertFrom-Json
@@ -24,3 +27,4 @@ foreach ($name in 'ProbeSkin','Frame0','Frame1') {
     Copy-Item "$PSScriptRoot/Assets/Fixtures/$name.asset*" "$Project/Assets"
 }
 Copy-Item "$PSScriptRoot/VRC/*" "$Project/Assets" -Recurse
+Copy-Item "$PSScriptRoot/Assets/Fixtures/Frame?.json" "$Project/Assets"
