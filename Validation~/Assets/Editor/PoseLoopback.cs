@@ -114,6 +114,7 @@ public sealed class PoseLoopback : IDisposable
             string test = SessionState.GetString("CompressionProbe", "");
             SessionState.EraseString("CompressionProbe");
             if (test == "Pose") Start(Check());
+            if (test == "GPU") Start(PaletteProbe.Check());
         };
     }
 
