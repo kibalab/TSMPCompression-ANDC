@@ -39,6 +39,37 @@ lower-level `TSMPANDCTryOpen` does not check CRC. Validate once per packet, not
 per vertex. Channel numbers start at zero. Do not combine the standalone
 `_ANDCPacket` reader and this atlas reader in the same shader pass.
 
+## Arrays
+
+In Unity without UdonSharp, choose an **ANDC Array Compression** profile on
+Blend Shapes Sync or Transform Array Sync. Use the same settings at both ends.
+The encoder prefers the standard format when it is smaller and fallback is
+enabled. For strict precision or a consumer that only reads ANDC, disable fallback.
+A failed encode then defers only this field. The stock GPU BlendShape baker
+expects v1; leave that sender on Default. Compressed arrays are not decoded by
+the Udon CPU. Custom GPU consumers can use the shader bridge above.
+
+| Component | Uncompressed body | ANDC columns in order |
+| --- | --- | --- |
+| Blend Shapes | `01 count:u8 (index:u16 weight:u8)*` | `blendshapes.packed`: int index, float weight (0..100), capacity 255 |
+| Transform Array | `01 count:u16 (position:f32x3 rotation:f32x4 scale:f32x3)*` | `transforms.local`: Vector3, Quaternion xyzw, Vector3; capacity = target count |
+
+Integers and floats are little-endian. The compressed representation replaces
+the whole body with the same six-byte envelope as poses followed by an ANDC
+GPU-target frame with keys `<field key>.0`, `.1` and so on. The receiver filters
+BlendShape indices locally. Transform arrays use matching ordered target lists
+and local space. Keep a single array within the TSMP field and codec byte limits.
+
+For custom fields create a separate `ArrayStream(profile, key, columns)` per
+component. Supply one-dimensional columns of equal nonzero capacity (bool, byte,
+int, float, Vector2, Vector3 or Quaternion arrays). `Encode(count, limit, out buffer)`
+returns the active prefix or -1. Use `LengthBy` with that length. `Decode(packet,
+length)` returns the validated row count or -1; only read that prefix. Dispose
+when replacing the columns or profile. `ANDCArrayCompression.CreateSchema` accepts
+the same key and columns for baking a GPU schema. Scalar and vector tolerances
+are per component; rotation tolerances are in degrees. Lossless preserves the
+array elements exactly.
+
 ## Validation
 
 The local Unity 2022.3.22f1 project resolves sibling checkouts via
@@ -50,6 +81,7 @@ No training data or third-party rig is distributed here.
 
 For the native and baked GPU tests replace `IntegrationProbe.Run` with
 `PoseLoopback.Run` or `PaletteProbe.Run` respectively and **omit** `-quit`.
+Use `ArrayProbe.Run` the same way to exercise arrays.
 These probes exit Unity after Play Mode and require a graphics device. The test
 manifest uses Luma4 1.1.0. Do not substitute the old 0.0.3 Unity support fixture.
 
