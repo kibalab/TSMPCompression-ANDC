@@ -129,6 +129,7 @@ public static class PaletteWorld
         probe.second = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Frame1.asset");
         probe.pose = assets.OfType<CustomRenderTexture>().Single(t => t.name == "Pose");
         probe.skin = assets.OfType<CustomRenderTexture>().Single(t => t.name == "Skin Matrices");
+        probe.positions = assets.OfType<CustomRenderTexture>().Single(t => t.name == "Positions");
         UdonSharpEditorUtility.CopyProxyToUdon(probe);
         EditorSceneManager.SaveScene(scene.gameObject.scene, "Assets/PaletteWorld.unity");
         AssetDatabase.SaveAssets();

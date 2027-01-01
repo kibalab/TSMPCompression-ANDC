@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using K13A.TSMP;
+using K13A.TSMP.Compression;
 using K13A.TSMP.Editor;
 using K13A.TSMP.Udon;
 using UnityEditor;
@@ -75,8 +76,29 @@ public static class PaletteProbe
         HumanoidSkinBaker.Bake(rig.animator, renderer, 0, 1, 3, Asset, null, null, 0, profile, HumanoidRootSyncSpace.Local);
         Object.DestroyImmediate(rig.gameObject);
         Object.DestroyImmediate(profile);
+        CreateFieldProbe();
         AssetDatabase.ImportAsset(Asset);
         PoseLoopback.Enter("GPU");
+    }
+
+    private static void CreateFieldProbe()
+    {
+        var profile = (ANDCFieldCompression)CompressionProviders.FindDefault<TSMPFieldCompression>("com.kibalab.andc");
+        var field = TransSyncMetadata.GetOrCreate(null, typeof(FieldSource)).Fields.Single(f => f.Key == "positions");
+        var layout = profile.CreateShaderLayout(new CompressionFieldDescriptor(field.Key, field.ValueType, field.Compression));
+        var shader = Shader.Find("Hidden/TSMP/ANDC Field Probe");
+        Require(shader && shader.isSupported && !ShaderUtil.ShaderHasError(shader), "field shader");
+        var material = new Material(shader) { name = "Field Probe" };
+        material.SetTexture("_ANDCSchema", layout);
+        material.SetVector("_Field", new Vector4(0, 2, field.VariableHash & 65535, field.VariableHash >> 16));
+        var texture = new CustomRenderTexture(1, 1, RenderTextureFormat.ARGBFloat, RenderTextureReadWrite.Linear)
+        {
+            material = material, name = "Positions", updateMode = CustomRenderTextureUpdateMode.Realtime
+        };
+        AssetDatabase.AddObjectToAsset(layout, Asset);
+        AssetDatabase.AddObjectToAsset(material, Asset);
+        AssetDatabase.AddObjectToAsset(texture, Asset);
+        AssetDatabase.SaveAssets();
     }
 
     private static Vector4[] Read(RenderTexture texture)
@@ -99,11 +121,14 @@ public static class PaletteProbe
         var corrupt = ScriptableObject.CreateInstance<CorruptProfile>();
         corrupt.source = profile;
         b.compression = Profile();
-        loop.Bind(new TSMPNetworkBehaviour[] { a }, new TSMPNetworkBehaviour[] { b });
+        var source = new GameObject("Fields").AddComponent<FieldSource>();
+        var target = new GameObject("Received").AddComponent<FieldSource>();
+        loop.Bind(new TSMPNetworkBehaviour[] { a, source }, new TSMPNetworkBehaviour[] { b, target });
         var textures = AssetDatabase.LoadAllAssetsAtPath(Asset).OfType<CustomRenderTexture>().ToArray();
         var gate = textures.Single(t => t.name == "Validated Pose");
         var pose = textures.Single(t => t.name == "Pose");
         var skin = textures.Single(t => t.name == "Skin Matrices");
+        var positions = textures.Single(t => t.name == "Positions");
         var hand = b.animator.GetBoneTransform(Joint);
         var bind = hand.worldToLocalMatrix * b.transform.localToWorldMatrix;
         var point = b.transform.InverseTransformPoint(hand.position);
@@ -111,6 +136,8 @@ public static class PaletteProbe
         for (int step = 0; step < 6; step++)
         {
             a.compression = step == 2 ? corrupt : profile;
+            source.fieldCompression.mode = step == 2 ? FieldCompressionMode.None : FieldCompressionMode.Default;
+            source.positions = Enumerable.Range(0, 16).Select(i => new Vector3(i, step + .25f, -2)).ToArray();
             if (step == 3 || step == 4)
             {
                 profile.maxDegrees = step == 3 ? 0.5f : 0.25f;
@@ -129,11 +156,16 @@ public static class PaletteProbe
             for (int i = 0; i < 6; i++)
             {
                 gate.Update();
+                positions.Update();
                 pose.Update();
                 skin.Update();
                 yield return 0;
             }
             var status = Read(gate)[0];
+            var received = Read(positions)[0];
+            Debug.Log($"ANDC GPU positions step={step} received={received}");
+            Require(received.w == (step == 2 ? 13 : 16) &&
+                Vector3.Distance(received, source.positions[7]) < .001f, "GPU typed field " + step);
             var rotations = Read(pose);
             var matrices = Read(skin);
             Debug.Log($"ANDC GPU step={step} status={status} hand={rotations[(int)Joint]} skin={matrices[0]}");

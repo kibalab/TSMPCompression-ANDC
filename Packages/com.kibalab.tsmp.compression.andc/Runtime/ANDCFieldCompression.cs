@@ -39,6 +39,9 @@ namespace K13A.TSMP.Compression
             return new ANDCSchema(DecoderTarget.Gpu, field);
         }
 
+        public Texture2D CreateShaderLayout(CompressionFieldDescriptor field) =>
+            ANDCShaderLayout.Create(CreateSchema(field));
+
         public override bool TryCreateContext(CompressionFieldDescriptor field,
             out FieldCompressionContext context, out string error)
         {

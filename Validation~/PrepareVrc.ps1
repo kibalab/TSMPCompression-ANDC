@@ -27,4 +27,5 @@ foreach ($name in 'ProbeSkin','Frame0','Frame1') {
     Copy-Item "$PSScriptRoot/Assets/Fixtures/$name.asset*" "$Project/Assets"
 }
 Copy-Item "$PSScriptRoot/VRC/*" "$Project/Assets" -Recurse
+Copy-Item "$PSScriptRoot/Assets/FieldProbe.shader*" "$Project/Assets"
 Copy-Item "$PSScriptRoot/Assets/Fixtures/Frame?.json" "$Project/Assets"
