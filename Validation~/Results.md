@@ -56,6 +56,24 @@ recorder's values are durations, not bytes; `GC.GetAllocatedBytesForCurrentThrea
 also returned zero for a known allocation on this runtime. No allocated-byte
 claim is made for these measurements.
 
+### Clean checkout repeat
+
+Adapter `5484daa`, Core `ea5d65d`, ANDC `dd4fa9b`, Unity 2022.3.22f1,
+Windows x64, D3D11, RTX 4090. Starting without generated fixtures, the Mono
+Player applied three variables per frame (327, 555, 327 B), and the Editor
+passed all 15 field types and eight loopback steps. The benchmark used the
+same 128 warm-ups and 4,096 samples per row as above. No misses were recorded.
+
+| Positions | Standard / ANDC B | Send µs | Apply µs | Peak component error with ANDC |
+| ---: | ---: | ---: | ---: | ---: |
+| 4 | 219 / 139 | 6.89 / 11.40 | 29.89 / 32.36 | 0 |
+| 32 | 555 / 327 | 7.74 / 14.57 | 31.78 / 31.92 | 0.00048828 |
+| 128 | 1707 / 939 | 11.44 / 27.51 | 53.30 / 39.42 | 0.00048828 |
+
+These are repeat measurements, not a comparison between releases. Run
+`FieldBenchmark.Run` to measure local CPU costs. The throughput and
+allocation caveats above still apply.
+
 ## Earlier packed-stream integration
 
 Local development snapshot, Unity 2022.3.22f1, Windows x64, Direct3D 11,

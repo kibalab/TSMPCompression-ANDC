@@ -1,5 +1,7 @@
 # TSMP Compression ANDC
 
+[English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
+
 Use [ANDC](https://github.com/kibalab/ANDC) to compress selected fields, transform arrays and humanoid poses **before TSMP turns them into a texture**. Keep the same scene encoder and video codec. Compression is opt-in, and ordinary fields can travel alongside compressed ones.
 
 [Installation](https://kibalab.github.io/TSMP-Core/getting-started/installation/?platform=unity) · [Profile guide](https://kibalab.github.io/TSMP-Core/guides/compression/?platform=unity) · [ANDC manual](https://kibalab.github.io/ANDC/) · [Releases](https://github.com/kibalab/TSMPCompression-ANDC/releases) · [Issues](https://github.com/kibalab/TSMPCompression-ANDC/issues)
@@ -32,12 +34,36 @@ public sealed class StageLightSync : TSMPNetworkBehaviour
     public bool[] flags = new bool[128];
 
     [TransSync("cue")] public int cue;
+
+    public bool sendDemo;
+    public Transform preview;
+
+    public override void TSMPBeforeEncode()
+    {
+        if (!sendDemo) return;
+        for (int i = 0; i < positions.Length; i++)
+        {
+            float t = 0.01f * cue + i;
+            positions[i] = new Vector3(Mathf.Sin(t), Mathf.Cos(t), i * 0.125f);
+        }
+        for (int i = 0; i < flags.Length; i++)
+            flags[i] = i % 3 == 0;
+        cue++;
+    }
+
+    public override void OnTSMPVariableReceived()
+    {
+        base.OnTSMPVariableReceived();
+        if (!sendDemo && preview && positions != null && positions.Length > 0)
+            preview.localPosition = positions[0];
+    }
 }
 ```
 
-1. Assign the same **Network ID** on both ends and run **Apply Setup**. Set **Compression** to **Default (ANDC)**. No custom serializer or `ArrayStream` is needed.
-2. Change some positions and flags on the sender. The maximum error is 0.0005 per position component. Flags are exact. The unmarked `cue` always uses standard TSMP encoding.
-3. Check the received values, then compare **Payload Bytes** against the same input with **Compression > None**. Native Unity restores the original types before `OnTSMPVariableReceived`.
+1. Start with a working native TSMP link. Add this component to the sender and receiver. Match **Network ID**, leave **Compression** at **Default (ANDC)** and run **Apply Setup** on both ends.
+2. Enable **Send Demo** on the sender only. Select **Send Mode > Always** for the comparison. On the receiver choose **Discrete** and assign an empty child transform to **Preview**.
+3. In Play Mode the child should trace a unit circle. Check the received `cue` and `flags` too. Each position component has a 0.0005 error limit. Flags are exact and `cue` uses standard encoding.
+4. Compare **Payload Bytes** with **Compression > None** on the sender, keeping send mode and inputs fixed. The receiver restores each field before its `OnTSMPVariableReceived` callback. This is not a whole-frame callback.
 
 To change one field, use **Field Compression**. **Inherit** follows the component setting. Select **None** to opt out or **New > ANDC** to create a profile. Match field keys, types, capacities and profile settings on the receiver.
 
@@ -47,14 +73,28 @@ Choose **Compression > New** on the component. Share the profile asset between e
 
 | Data | Profile | What must match |
 | --- | --- | --- |
-| `[TransSync]` fields marked `[Compressable]` | [ANDC Fields](Packages/com.kibalab.tsmp.compression.andc/Runtime/ANDCFieldCompression.cs) | Field key, type, capacity and precision. Supports all 15 original value types. |
-| Selected blend shapes | [ANDC Arrays](Packages/com.kibalab.tsmp.compression.andc/Runtime/ANDCArrayCompression.cs) | Shape indices and weight range. The receiver still applies its own selection. |
-| Local transform arrays | ANDC Arrays | Target order, parent spaces and precision for position, rotation and scale. |
-| Humanoid poses | [ANDC Pose](Packages/com.kibalab.tsmp.compression.andc/Runtime/ANDCPoseCompression.cs) | Same [AND2 model](https://kibalab.github.io/ANDC/training/), joint set, rig hierarchy, rest pose, root space and angular limit. No retargeting. |
+| `[TransSync]` fields marked `[Compressable]` | [ANDC](Packages/com.kibalab.tsmp.compression.andc/Runtime/ANDCFieldCompression.cs) | Field key, type, capacity and precision. Supports all 15 original value types. |
+| Selected blend shapes | [ANDC Array Compression](Packages/com.kibalab.tsmp.compression.andc/Runtime/ANDCArrayCompression.cs) | Shape indices and weight range. The receiver still applies its own selection. |
+| Local transform arrays | ANDC Array Compression | Target order, parent spaces and precision for position, rotation and scale. |
+| Humanoid poses | [ANDC Pose Compression](Packages/com.kibalab.tsmp.compression.andc/Runtime/ANDCPoseCompression.cs) | Same [AND2 model](https://kibalab.github.io/ANDC/training/), joint set, rig hierarchy, rest pose, root space and angular limit. No retargeting. |
 
-Start with **Automatic Budget** for poses and arrays, or **Byte Limit** set to zero for typed fields. With **Fallback to Standard** enabled, a field can travel uncompressed when the compressed value would be larger. If neither allowed representation fits, the field is deferred. Other fields can still be sent.
+Start with **Automatic Budget** for poses and arrays, or **Byte Limit** set to zero for typed fields. The limit includes the compression prefix. **Fallback to Standard** has different triggers:
+
+- **Typed fields and arrays** use standard encoding when compression fails or saves no bytes.
+- **Humanoid Pose** keeps a successful compressed packet even if standard v4 would be smaller. It tries v4 only on failure, including a missed byte limit.
+
+When fallback is disabled or the standard value also exceeds the active limit, no new value is sent for that field. Other fields can still be sent. A shader that expects only compressed packets must disable fallback at the sender or read both representations.
 
 ## Receiver compatibility
+
+These are read paths for **compressed** data sent by native Unity.
+
+| Payload | Unity CPU | Udon CPU | GPU |
+| --- | --- | --- | --- |
+| TransSync | Yes | No | `TSMPTryGetANDCField` |
+| Humanoid Pose | Yes | No | TSMP GPU Skin |
+| Transform Array | Yes | No | Custom shader |
+| Blend Shapes | Yes | No | Custom shader |
 
 Native Unity can encode and decode on the CPU. For shader-based playback, enable a decoder **Shader Channel** and use a matching GPU reader. The Udon CPU does not decompress ANDC. Keep fields read by Udon scripts on **None**. The stock GPU blend shape reader also requires standard encoding.
 
@@ -62,14 +102,14 @@ For GPU skinning, select the pose profile, root space, sender ID and channel in 
 
 ## Size and CPU cost
 
-In a [4,096-frame Unity Editor test](Validation~/Results.md#cpu-and-payload-measurements), each update carried 32 animated positions, 128 flags and a cue. The byte counts cover the complete TSMP NetworkFrame, not the video stream.
+In a [4,096-frame Unity Editor test](Validation~/Results.md#cpu-and-payload-measurements), each update carried 32 animated positions, 128 flags and a cue. The [benchmark](Validation~/Assets/Editor/FieldBenchmark.cs) uses **Always**, 128 warm-up frames, sinusoidal positions, every third flag set, and a new cue each frame. The test fields have different capacities from the example; do not mix their schemas. The byte counts cover the complete TSMP NetworkFrame, not the video stream.
 
 | Mode | Bytes per frame | Mean build and commit | Mean parse and apply |
 | --- | ---: | ---: | ---: |
 | Standard | 555 | 7.01 µs | 29.25 µs |
 | ANDC | 327 | 15.59 µs | 34.66 µs |
 
-That workload used **41% fewer payload bytes** at a higher CPU cost. Timings exclude input generation, texture rendering, GPU readback and network delay. A smaller payload leaves room for more messages but does not set the video bitrate.
+Run `FieldBenchmark.Run` below for the timed comparison, not the preview script. That workload used **41% fewer payload bytes** at a higher CPU cost. Timings exclude input generation, texture rendering, GPU readback and network delay. A smaller payload leaves room for more messages but does not set the video bitrate.
 
 <details>
 <summary>Field limits, byte layouts and custom shaders</summary>
@@ -151,3 +191,8 @@ for the scope of the measurements.
 </details>
 
 For a bug report, include the Unity and package versions, sender and receiver paths, profile settings and a minimal reproduction. For compression changes, include before-and-after sizes, timing and reconstruction errors on the same inputs. See the [validation results](Validation~/Results.md).
+
+
+## License
+
+[MIT](LICENSE.md) © 2026 KIBA_Labs.
