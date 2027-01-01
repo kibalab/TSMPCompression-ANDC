@@ -52,3 +52,21 @@ For the native and baked GPU tests replace `IntegrationProbe.Run` with
 `PoseLoopback.Run` or `PaletteProbe.Run` respectively and **omit** `-quit`.
 These probes exit Unity after Play Mode and require a graphics device. The test
 manifest uses Luma4 1.1.0. Do not substitute the old 0.0.3 Unity support fixture.
+
+### VRChat validation
+
+1. Run `PaletteProbe.Run` first. This generates a rig-independent skin test mesh,
+   two Luma4 frames and references from the native receiver under `Assets/Fixtures`.
+2. Run `Validation~/PrepareVrc.ps1 -Project <new directory> -Template <SDK project>`.
+   The template must have the VRChat Worlds SDK installed under Packages. This
+   creates a separate project with a copy of its settings and local package references.
+3. Import that project once. Run the following Unity `-executeMethod` entries in
+   separate graphics-enabled batch invocations **without** `-quit`:
+   `PaletteWorld.Build` compiles Udon programs and builds a local world;
+   `PaletteWorld.Simulate` runs the saved world in ClientSim;
+   `PaletteWorld.Test` launches one desktop client via the SDK's Build & Test.
+   Nothing is uploaded. Sign into VRChat yourself for the last test.
+4. Look for `[CompressionProbe] PASS two GPU poses` in the **client** log, not
+   just the Unity log. The test compares Hips position X and left hand quaternion X
+   with the two native references. The extra palette readback belongs to this
+   test only. It is not part of the shipped renderer.
