@@ -73,6 +73,7 @@ public static class PaletteProbe
         };
         renderer.sharedMaterial = new Material(Shader.Find("Standard"));
         AssetDatabase.DeleteAsset(Asset);
+        AssetDatabase.DeleteAsset("Assets/Fixtures/ProbeSkin Pose.asset");
         HumanoidSkinBaker.Bake(rig.animator, renderer, 0, 1, 3, Asset, null, null, 0, profile, HumanoidRootSyncSpace.Local);
         Object.DestroyImmediate(rig.gameObject);
         Object.DestroyImmediate(profile);
@@ -125,9 +126,9 @@ public static class PaletteProbe
         var target = new GameObject("Received").AddComponent<FieldSource>();
         loop.Bind(new TSMPNetworkBehaviour[] { a, source }, new TSMPNetworkBehaviour[] { b, target });
         var textures = AssetDatabase.LoadAllAssetsAtPath(Asset).OfType<CustomRenderTexture>().ToArray();
-        var gate = textures.Single(t => t.name == "Validated Pose");
-        var pose = textures.Single(t => t.name == "Pose");
         var skin = textures.Single(t => t.name == "Skin Matrices");
+        var pose = (CustomRenderTexture)skin.material.GetTexture("_Pose");
+        var gate = (CustomRenderTexture)pose.material.GetTexture("_Validated");
         var positions = textures.Single(t => t.name == "Positions");
         var hand = b.animator.GetBoneTransform(Joint);
         var bind = hand.worldToLocalMatrix * b.transform.localToWorldMatrix;

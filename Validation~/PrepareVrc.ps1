@@ -23,7 +23,7 @@ foreach ($pkg in 'com.vrchat.base','com.vrchat.worlds') {
     $manifest.dependencies | Add-Member -MemberType NoteProperty -Name $pkg -Value "file:$path" -Force
 }
 $manifest | ConvertTo-Json -Depth 12 | Set-Content -Encoding UTF8 "$Project/Packages/manifest.json"
-foreach ($name in 'ProbeSkin','Frame0','Frame1') {
+foreach ($name in 'ProbeSkin*','Frame0','Frame1') {
     Copy-Item "$PSScriptRoot/Assets/Fixtures/$name.asset*" "$Project/Assets"
 }
 Copy-Item "$PSScriptRoot/VRC/*" "$Project/Assets" -Recurse

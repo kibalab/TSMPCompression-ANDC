@@ -127,8 +127,8 @@ public static class PaletteWorld
         probe.firstReference = JsonUtility.FromJson<Vector2>(File.ReadAllText("Assets/Frame0.json"));
         probe.secondReference = JsonUtility.FromJson<Vector2>(File.ReadAllText("Assets/Frame1.json"));
         probe.second = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Frame1.asset");
-        probe.pose = assets.OfType<CustomRenderTexture>().Single(t => t.name == "Pose");
         probe.skin = assets.OfType<CustomRenderTexture>().Single(t => t.name == "Skin Matrices");
+        probe.pose = (CustomRenderTexture)probe.skin.material.GetTexture("_Pose");
         probe.positions = assets.OfType<CustomRenderTexture>().Single(t => t.name == "Positions");
         UdonSharpEditorUtility.CopyProxyToUdon(probe);
         EditorSceneManager.SaveScene(scene.gameObject.scene, "Assets/PaletteWorld.unity");

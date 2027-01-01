@@ -1,0 +1,49 @@
+name: Build Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    env:
+      PACKAGE: com.kibalab.tsmp.compression.andc
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Check release metadata and build package archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          folder="Packages/$PACKAGE"
+          version=$(jq -er --arg id "$PACKAGE" 'select(.name == $id) | .version' "$folder/package.json")
+          test "$TAG" = "v$version"
+          test -s ".github/releases/$TAG.md"
+          echo "ARCHIVE=$PACKAGE-$version" >> "$GITHUB_ENV"
+          git archive --format=zip -o "$PACKAGE-$version.zip" "HEAD:$folder"
+          unzip -p "$PACKAGE-$version.zip" package.json | cmp - "$folder/package.json"
+          find "$folder" -name '*.meta' | sort > metaList
+          test -s metaList
+      - uses: pCYSl5EDgo/create-unitypackage@b5c57408698b1fab8b3a84d4b67f767b8b7c0be9
+        with:
+          package-path: ${{ env.ARCHIVE }}.unitypackage
+          include-files: metaList
+      - name: Publish package files and tagged notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes=".github/releases/$TAG.md"
+          title=$(sed -n '1s/^# //p' "$notes")
+          test -n "$title"
+          test -s "$ARCHIVE.unitypackage"
+          flags=()
+          if [[ "$TAG" == *-* ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" --verify-tag --title "$title" --notes-file "$notes" "${flags[@]}" \
+            "$ARCHIVE.zip" "$ARCHIVE.unitypackage" "Packages/$PACKAGE/package.json"

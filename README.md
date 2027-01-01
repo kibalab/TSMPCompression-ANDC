@@ -1,8 +1,12 @@
 # TSMP Compression: ANDC
 
-Optional compression providers for TSMP. Only this package references both projects.
-Use a TSMP Core checkout with the compression API and ANDC 0.2.0-preview.1.
-Neither the video codec nor the scene encoder needs to be replaced.
+Install **TSMP Core 1.2.0** through UPM or VPM. Core pulls in this adapter (0.1.0),
+which pulls in [ANDC 0.2.0](https://github.com/kibalab/ANDC/releases/tag/v0.2.0).
+With local checkouts, include all three packages in the project manifest.
+This adapter needs Core's compression API and is not a standalone installation.
+
+Only the adapter assembly references both Core and ANDC. Compression is opt-in;
+you do not need to replace the video codec or the scene encoder.
 
 ## Typed fields
 
@@ -59,6 +63,10 @@ The remaining bytes are one ANDC bounded Compact/2 frame including its schema
 fingerprint and CRC. Local Hips are relative to the Animator, world Hips are
 absolute. Joints are local to their actual Transform parent, in model order.
 Use matching rest poses and parent hierarchies. This is not a retargeter.
+
+Upgrade receivers and rebuild the GPU shaders first. ANDC 0.2.0 can store
+individual rotations when residual corrections exceed the angular limit.
+Earlier Compact/2 readers reject these packets. The six-byte envelope is unchanged.
 
 ## Use
 
