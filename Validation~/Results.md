@@ -1,5 +1,63 @@
 # Integration checks
 
+## Typed field integration
+
+Core `1c6109c`, adapter `ad65455`, Unity 2022.3.22f1, Windows x64,
+Direct3D 11, GeForce RTX 4090. These checks use the local package paths
+in the validation manifest. They do not require Core to reference ANDC.
+
+- Core without ANDC: 20 native scheduling and compression checks, 51 receive
+  policy checks. Udon VM: 9 scheduling and 53 receive checks, including client compilation.
+- `FieldProbe.Run`: all 15 original field types round-tripped losslessly and
+  rejected modified bodies. Eight native Luma4 graphics passes checked component
+  and field selection, byte limit, incompatible receiver, disabled receive,
+  cache rebuild, changed array length and restored values inside callbacks.
+- `FieldBuild.Run`: standalone Windows x64 Mono build and execution succeeded
+  twice. The actual player transmitted 327, 555 and 327 payload bytes over
+  Luma4. It applied three fields on each frame and invoked the position callback
+  once per frame. This checks non-editor provider discovery, not IL2CPP stripping.
+- `PaletteProbe.Run`: the GPU read position index 7 from an independent
+  field alongside a skin palette. Types were 16, 16, 13, 16, 16, 16. Corrupt
+  or mismatched pose data did not stop updates to the other field.
+- `PaletteWorld.Simulate`: 21 non-empty Udon programs. Two Luma4 inputs
+  in ClientSim gave Y values 0.2495136 and 1.249521 (targets 0.25 and 1.25,
+  limit 0.0005), both type 16. ClientSim was active and reported no probe errors.
+  This is GPU consumption, not ANDC execution on the Udon CPU or a live world test.
+
+### CPU and payload measurements
+
+`FieldBenchmark.Run` uses a native Unity editor process with a D3D11 device.
+Each row uses 128 warm-up frames followed by 4096 samples. Each frame updates
+an array of N sinusoidal positions and an integer cue and sends the same
+128 boolean flags. Send mode is Always, position tolerance is 0.0005 per
+component. Inputs are identical for each pair. The default provider can
+send raw data when smaller. Sizes include the whole NetworkFrame but no
+texture or media transport overhead.
+
+| N | Mode | Bytes/frame | Send us | Apply us | Missing | Max component error |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 4 | None | 219 | 6.43 | 27.27 | 0 | 0 |
+| 4 | ANDC | 139 | 11.26 | 30.85 | 0 | 0 |
+| 32 | None | 555 | 7.01 | 29.25 | 0 | 0 |
+| 32 | ANDC | 327 | 15.59 | 34.66 | 0 | 0.00048828 |
+| 128 | None | 1707 | 10.75 | 48.75 | 0 | 0 |
+| 128 | ANDC | 939 | 28.74 | 42.17 | 0 | 0.00048828 |
+
+Times are means in microseconds. Send covers native frame construction and
+commit. Apply covers parsing the same payload, restoring typed fields and
+invoking callbacks. Input generation, texture rendering, GPU readback and
+network delay are excluded. A miss counts an invalid frame, missing field,
+wrong cue or callback count, or wrong position array length. The 24,576
+samples measure software dispatch, not transport loss.
+
+All six rows averaged one sender and 19 receiver `GC.Alloc` events per frame.
+The recorder counted eight deliberate allocations as eight events. The
+recorder's values are durations, not bytes; `GC.GetAllocatedBytesForCurrentThread`
+also returned zero for a known allocation on this runtime. No allocated-byte
+claim is made for these measurements.
+
+## Earlier packed-stream integration
+
 Local development snapshot, Unity 2022.3.22f1, Windows x64, Direct3D 11,
 GeForce RTX 4090. Core `8116cd6`, ANDC `1b691ad`, adapter `3c20cd8`,
 Luma4 1.1.0 for all adapter loopbacks. Use the local checkouts, not just the
@@ -9,7 +67,7 @@ end-to-end latency or compression ratios for other data sets.
 | Phase | Check | Result and follow-up |
 | --- | --- | --- |
 | 1. Optional contract | Core TransSync without the adapter, plus SDK VM | 16 native and 9 VM checks passed. The active byte length drives capacity, snapshots and retries. An over-budget field does not block other fields or RPCs. |
-| 2. Pose provider | `IntegrationProbe.Run`, 180 holdout poses, 51 joints plus Hips | Min/mean/max 124/129.05/134 bytes including the six-byte header. Maximum rotation error 0.24932 degrees at 0.25 degrees requested. Zero managed bytes on the measured thread for 32 warm provider round trips, not the entire Unity pipeline. Corrupt packets and insufficient space were rejected. |
+| 2. Pose provider | `IntegrationProbe.Run`, 180 holdout poses, 51 joints plus Hips | Min/mean/max 124/129.05/134 bytes including the six-byte header. Maximum rotation error 0.24932 degrees at 0.25 degrees requested. The earlier zero-byte allocation reading is inconclusive; see the calibration above. Corrupt packets and insufficient space were rejected. |
 | 3. Selection | `IntegrationProbe.Run`, editor | Profile discovery, lookup, assignment and cache invalidation passed. Default does not require a provider. |
 | 4. Native loopback | `PoseLoopback.Run`, native encoder, texture, decoder and rig | Standard 333 bytes, two compressed poses 218 and 221 bytes on the animated fixture. These are different poses, not a matched ratio. Tiny budget skipped only pose; a selection mismatch used the standard packet. |
 | 5. GPU | `PaletteProbe.Run` | Maximum GPU vs. CPU joint difference 0.000017 degrees across three valid compressed samples. Skinned hand error below 0.002 m. Held the previous pose on a single-bit CRC change and on an incompatible schema, then applied a new compressed frame and standard v4. The probe checks the received field against the sent bytes on each step. A reload issue in derived model weights was fixed in ANDC and retested. |
