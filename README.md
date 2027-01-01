@@ -94,7 +94,8 @@ manifest uses Luma4 1.1.0. Do not substitute the old 0.0.3 Unity support fixture
    creates a separate project with a copy of its settings and local package references.
 3. Import that project once. Run the following Unity `-executeMethod` entries in
    separate graphics-enabled batch invocations **without** `-quit`:
-   `PaletteWorld.Build` compiles Udon programs and builds a local world;
+   `PaletteWorld.Build` compiles Udon programs, builds a local world and reopens
+   the bundle to verify it contains a scene;
    `PaletteWorld.Simulate` runs the saved world in ClientSim;
    `PaletteWorld.Test` launches one desktop client via the SDK's Build & Test.
    Nothing is uploaded. Sign into VRChat yourself for the last test.
@@ -102,3 +103,8 @@ manifest uses Luma4 1.1.0. Do not substitute the old 0.0.3 Unity support fixture
    just the Unity log. The test compares Hips position X and left hand quaternion X
    with the two native references. The extra palette readback belongs to this
    test only. It is not part of the shipped renderer.
+
+To check a previously generated local world independently, run the same editor
+with `-batchmode -quit -executeMethod PaletteWorld.VerifyBundle -probeWorld <absolute .vrcw path>`.
+This checks readability, not client execution. See [validation results](Validation~/Results.md)
+for the scope of the measurements.
