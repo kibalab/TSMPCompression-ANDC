@@ -1,14 +1,15 @@
 {
   "name": "com.kibalab.tsmp.compression.andc",
   "displayName": "TSMP Compression: ANDC",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "unity": "2022.3",
   "description": "ANDC field, pose and array compression profiles for TSMP Core.",
   "author": { "name": "KIBA_Labs" },
+  "license": "MIT",
   "dependencies": {
-    "com.kibalab.andc": "0.2.0"
+    "com.kibalab.andc": "0.2.1"
   },
   "vpmDependencies": {
-    "com.kibalab.andc": ">=0.2.0"
+    "com.kibalab.andc": ">=0.2.1"
   }
 }

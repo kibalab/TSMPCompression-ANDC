@@ -1,18 +1,23 @@
-# TSMP Compression: ANDC
+# TSMP Compression ANDC
 
-Install **TSMP Core 1.2.0** through UPM or VPM. Core pulls in this adapter (0.1.0),
-which pulls in [ANDC 0.2.0](https://github.com/kibalab/ANDC/releases/tag/v0.2.0).
-With local checkouts, include all three packages in the project manifest.
-This adapter needs Core's compression API and is not a standalone installation.
+[English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
 
-Only the adapter assembly references both Core and ANDC. Compression is opt-in;
-you do not need to replace the video codec or the scene encoder.
+Use [ANDC](https://github.com/kibalab/ANDC) to compress selected fields, transform arrays and humanoid poses **before TSMP turns them into a texture**. Keep the same scene encoder and video codec. Compression is opt-in, and ordinary fields can travel alongside compressed ones.
 
-## Typed fields
+[Installation](https://kibalab.github.io/TSMP-Core/getting-started/installation/?platform=unity) · [Profile guide](https://kibalab.github.io/TSMP-Core/guides/compression/?platform=unity) · [ANDC manual](https://kibalab.github.io/ANDC/) · [Releases](https://github.com/kibalab/TSMPCompression-ANDC/releases) · [Issues](https://github.com/kibalab/TSMPCompression-ANDC/issues)
 
-Use Core with `TSMPFieldCompression` and update both ends before enabling compression.
-Older receivers can reject a whole NetworkFrame containing type 16. The registered
-provider ID is `com.kibalab.andc`. Its format ID is `0x43444E41`.
+## Install
+
+Start with **Unity 2022.3**, [TSMP Core 1.2.0](https://github.com/kibalab/TSMP-Core/releases/tag/v1.2.0) and a codec such as [Luma4](https://github.com/kibalab/TSMPCodec-Luma4). The adapter is not a standalone codec.
+
+- **[VPM](https://vpm.kiba.red/) or a UPM registry:** Install Core and a codec. If the registry supplies both dependencies, Core pulls in the adapter (`com.kibalab.tsmp.compression.andc`), which pulls in ANDC (`com.kibalab.andc`). In VPM, update the adapter to 0.1.1 to request ANDC 0.2.1 or later. In UPM, Core 1.2.0 requests adapter 0.1.0. To use this patch, add adapter 0.1.1 directly to your project. It requests ANDC 0.2.1.
+- **Local UPM packages:** Add [all four package paths](https://kibalab.github.io/TSMP-Core/getting-started/installation/?platform=unity#package-installation) to the project's `Packages/manifest.json` together.
+
+**Update receivers first.** Older decoders can reject an entire frame containing a compressed field. Rebuild receiving shaders before sending new pose formats.
+
+## Try a field without training a model
+
+In a native Unity project, add `StageLightSync.cs` to both endpoints. The component only needs a reference to `K13A.TSMP.Core`. The provider ID selects ANDC without importing the adapter's assembly.
 
 ```csharp
 using K13A.TSMP;
@@ -29,122 +34,132 @@ public sealed class StageLightSync : TSMPNetworkBehaviour
     public bool[] flags = new bool[128];
 
     [TransSync("cue")] public int cue;
+
+    public bool sendDemo;
+    public Transform preview;
+
+    public override void TSMPBeforeEncode()
+    {
+        if (!sendDemo) return;
+        for (int i = 0; i < positions.Length; i++)
+        {
+            float t = 0.01f * cue + i;
+            positions[i] = new Vector3(Mathf.Sin(t), Mathf.Cos(t), i * 0.125f);
+        }
+        for (int i = 0; i < flags.Length; i++)
+            flags[i] = i % 3 == 0;
+        cue++;
+    }
+
+    public override void OnTSMPVariableReceived()
+    {
+        base.OnTSMPVariableReceived();
+        if (!sendDemo && preview && positions != null && positions.Length > 0)
+            preview.localPosition = positions[0];
+    }
 }
 ```
 
-Use the same component, Network ID and schema on both ends. Native Unity
-restores the original type before `OnTSMPVariableReceived`. No `ArrayStream`
-or model is required. **Compression > Default** uses the class preference.
-Choose **None** to disable it or **New > ANDC** to create a shared profile.
-Use **Field Compression** to override a field by key. Set the same profile
-on the receiver. Missing providers default to standard encoding.
+1. Start with a working native TSMP link. Add this component to the sender and receiver. Match **Network ID**, leave **Compression** at **Default (ANDC)** and run **Apply Setup** on both ends.
+2. Enable **Send Demo** on the sender only. Select **Send Mode > Always** for the comparison. On the receiver choose **Discrete** and assign an empty child transform to **Preview**.
+3. In Play Mode the child should trace a unit circle. Check the received `cue` and `flags` too. Each position component has a 0.0005 error limit. Flags are exact and `cue` uses standard encoding.
+4. Compare **Payload Bytes** with **Compression > None** on the sender, keeping send mode and inputs fixed. The receiver restores each field before its `OnTSMPVariableReceived` callback. This is not a whole-frame callback.
 
-The adapter maps all 15 original TSMP types to a single-column GPU-compatible
-ANDC frame per field. Booleans, integers, bytes and UTF-8 are lossless.
-Floating-point fields use the smaller of the profile tolerance and the positive
-field limit (per component, or degrees for rotations). Zero error or Lossless
-forces exact storage. Capacity defaults to 256 elements or 1024 UTF-8 bytes
-including string-array framing. Change those defaults on both profiles.
-The sender normally uses standard bytes when compression would expand them.
+To change one field, use **Field Compression**. **Inherit** follows the component setting. Select **None** to opt out or **New > ANDC** to create a profile. Match field keys, types, capacities and profile settings on the receiver.
 
-The type-16 value is `originalType:u8 | 80 01 41 4E 44 43 | ANDC frame`.
-`MaxBytes` includes these seven bytes, not the outer variable entry.
-For VRChat leave CPU-bound fields standard. To use a shader, bake
-`profile.CreateShaderLayout(descriptor)` into `_ANDCSchema`. Call
-`TSMPTryGetANDCField(channel, id, hash, expectedType, field)` before
-`ANDCTryRead` or `ANDCTryReadBits`. Handle the standard type as a fallback.
-See `Validation~/Assets/FieldProbe.shader` and `PaletteProbe.CreateFieldProbe`.
+## Pick a profile
 
-## Pose contract
+Choose **Compression > New** on the component. Share the profile asset between endpoints or match its settings. Changes affect every component using that asset. Call `Invalidate()` after changing a profile from code.
 
-Use the same imported ANDC v2 humanoid model, joint set, root space and angular
-tolerance at both ends. The six-byte TSMP envelope begins with `80 01 41 4E 44 43`.
-The remaining bytes are one ANDC bounded Compact/2 frame including its schema
-fingerprint and CRC. Local Hips are relative to the Animator, world Hips are
-absolute. Joints are local to their actual Transform parent, in model order.
-Use matching rest poses and parent hierarchies. This is not a retargeter.
-
-Upgrade receivers and rebuild the GPU shaders first. ANDC 0.2.0 can store
-individual rotations when residual corrections exceed the angular limit.
-Earlier Compact/2 readers reject these packets. The six-byte envelope is unchanged.
-
-## Use
-
-1. In a Unity sender without UdonSharp, open **Humanoid Pose Sync > Compression > New**.
-   Create an ANDC pose profile, assign the model and select all model joints.
-   Edits affect every component sharing the profile. Call `Invalidate()` after changing a profile from code.
-2. Leave Automatic Budget enabled unless you have a strict per-field cap. A failed
-   encode sends a standard pose only if enabled and it fits; otherwise the field is
-   deferred. The rest of the TSMP frame is unaffected. None selects standard v4.
-3. For CPU reception in Unity, assign the same profile and root space. For GPU
-   reception, enable a decoder Shader Channel and use the TSMP GPU Skin bake window.
-   Select the profile, root space, sender ID and matching channel. Re-bake when
-   changing the model, tolerance or root space. A VRChat client uses the GPU path,
-   not an ANDC C# model on the Udon heap. Udon pose senders still emit standard v4.
-4. The baked assets include a one-pixel validation pass, joint map, schema,
-   double-buffered pose and skin matrices. A bad compressed frame holds the previous
-   pose. A valid v4 fallback uses the stock pose reader. Target: desktop SM 4.5.
-
-For custom shaders, include
-`Packages/com.kibalab.tsmp.compression.andc/Shaders/TSMPANDC.cginc` before any
-ANDC includes and bind `_ANDCSchema` to `ANDCShaderLayout.Create(schema)`.
-`TSMPTryGetANDC(channel, networkId, fieldHash, frame)` validates the envelope,
-fingerprint and CRC. Use `ANDCTryField` then `ANDCTryRead` on success. The
-lower-level `TSMPANDCTryOpen` does not check CRC. Validate once per packet, not
-per vertex. Channel numbers start at zero. Do not combine the standalone
-`_ANDCPacket` reader and this atlas reader in the same shader pass.
-
-## Arrays
-
-In Unity without UdonSharp, choose an **ANDC Array Compression** profile on
-Blend Shapes Sync or Transform Array Sync. Use the same settings at both ends.
-The encoder prefers the standard format when it is smaller and fallback is
-enabled. For strict precision or a consumer that only reads ANDC, disable fallback.
-A failed encode then defers only this field. The stock GPU BlendShape baker
-expects v1; leave that sender on None. Compressed arrays are not decoded by
-the Udon CPU. Custom GPU consumers can use the shader bridge above.
-
-| Component | Uncompressed body | ANDC columns in order |
+| Data | Profile | What must match |
 | --- | --- | --- |
-| Blend Shapes | `01 count:u8 (index:u16 weight:u8)*` | `blendshapes.packed`: int index, float weight (0..100), capacity 255 |
-| Transform Array | `01 count:u16 (position:f32x3 rotation:f32x4 scale:f32x3)*` | `transforms.local`: Vector3, Quaternion xyzw, Vector3; capacity = target count |
+| `[TransSync]` fields marked `[Compressable]` | [ANDC](Packages/com.kibalab.tsmp.compression.andc/Runtime/ANDCFieldCompression.cs) | Field key, type, capacity and precision. Supports all 15 original value types. |
+| Selected blend shapes | [ANDC Array Compression](Packages/com.kibalab.tsmp.compression.andc/Runtime/ANDCArrayCompression.cs) | Shape indices and weight range. The receiver still applies its own selection. |
+| Local transform arrays | ANDC Array Compression | Target order, parent spaces and precision for position, rotation and scale. |
+| Humanoid poses | [ANDC Pose Compression](Packages/com.kibalab.tsmp.compression.andc/Runtime/ANDCPoseCompression.cs) | Same [AND2 model](https://kibalab.github.io/ANDC/training/), joint set, rig hierarchy, rest pose, root space and angular limit. No retargeting. |
 
-Integers and floats are little-endian. The compressed representation replaces
-the whole body with the same six-byte envelope as poses followed by an ANDC
-GPU-target frame with keys `<field key>.0`, `.1` and so on. The receiver filters
-BlendShape indices locally. Transform arrays use matching ordered target lists
-and local space. Keep a single array within the TSMP field and codec byte limits.
+Start with **Automatic Budget** for poses and arrays, or **Byte Limit** set to zero for typed fields. The limit includes the compression prefix. **Fallback to Standard** has different triggers:
 
-For manual multi-column packets create a separate `ArrayStream(profile, key, columns)` per
-component. Supply one-dimensional columns of equal nonzero capacity (bool, byte,
-int, float, Vector2, Vector3 or Quaternion arrays). `Encode(count, limit, out buffer)`
-returns the active prefix or -1. Use `LengthBy` with that length. `Decode(packet,
-length)` returns the validated row count or -1; only read that prefix. Dispose
-when replacing the columns or profile. `ANDCArrayCompression.CreateSchema` accepts
-the same key and columns for baking a GPU schema. Scalar and vector tolerances
-are per component; rotation tolerances are in degrees. Lossless preserves the
-array elements exactly.
+- **Typed fields and arrays** use standard encoding when compression fails or saves no bytes.
+- **Humanoid Pose** keeps a successful compressed packet even if standard v4 would be smaller. It tries v4 only on failure, including a missed byte limit.
 
-## Validation
+When fallback is disabled or the standard value also exceeds the active limit, no new value is sent for that field. Other fields can still be sent. A shader that expects only compressed packets must disable fallback at the sender or read both representations.
 
-The local Unity 2022.3.22f1 project resolves sibling checkouts via
-`Validation~/Packages/manifest.json`. Adjust paths for your workspace. Run
-`Validation~/Prepare.ps1` with the path to an ANDC checkout containing generated
-models, holdout poses and the source rig, then run Unity with
-`-batchmode -quit -force-d3d11 -projectPath <absolute Validation~ path> -executeMethod IntegrationProbe.Run`.
-No training data or third-party rig is distributed here.
+## Receiver compatibility
 
-For the native and baked GPU tests replace `IntegrationProbe.Run` with
-`PoseLoopback.Run` or `PaletteProbe.Run` respectively and **omit** `-quit`.
-Use `ArrayProbe.Run` for packed arrays and `FieldProbe.Run` for typed fields.
-Use `-quit` with `FieldBenchmark.Run` for the CPU measurements, or with
-`FieldBuild.Run` to build `Validation~/Logs/FieldPlayer/Probe.exe` for Windows.
-Run it with `-batchmode -force-d3d11 -logFile <absolute player log>` and
-check exit code 0 plus `ANDC Player passed`.
-These probes exit Unity after Play Mode and require a graphics device. The test
-manifest uses Luma4 1.1.0. Do not substitute the old 0.0.3 Unity support fixture.
+These are read paths for **compressed** data sent by native Unity.
 
-### VRChat validation in ClientSim
+| Payload | Unity CPU | Udon CPU | GPU |
+| --- | --- | --- | --- |
+| TransSync | Yes | No | `TSMPTryGetANDCField` |
+| Humanoid Pose | Yes | No | TSMP GPU Skin |
+| Transform Array | Yes | No | Custom shader |
+| Blend Shapes | Yes | No | Custom shader |
+
+Native Unity can encode and decode on the CPU. For shader-based playback, enable a decoder **Shader Channel** and use a matching GPU reader. The Udon CPU does not decompress ANDC. Keep fields read by Udon scripts on **None**. The stock GPU blend shape reader also requires standard encoding.
+
+For GPU skinning, select the pose profile, root space, sender ID and channel in the TSMP GPU Skin bake window. Re-bake after changing the model, tolerance or root space. The desktop pose shaders require Shader Model 4.5. Invalid compressed poses leave the previous pose in place.
+
+## Size and CPU cost
+
+In a [4,096-frame Unity Editor test](Validation~/Results.md#cpu-and-payload-measurements), each update carried 32 animated positions, 128 flags and a cue. The [benchmark](Validation~/Assets/Editor/FieldBenchmark.cs) uses **Always**, 128 warm-up frames, sinusoidal positions, every third flag set, and a new cue each frame. The test fields have different capacities from the example; do not mix their schemas. The byte counts cover the complete TSMP NetworkFrame, not the video stream.
+
+| Mode | Bytes per frame | Mean build and commit | Mean parse and apply |
+| --- | ---: | ---: | ---: |
+| Standard | 555 | 7.01 µs | 29.25 µs |
+| ANDC | 327 | 15.59 µs | 34.66 µs |
+
+Run `FieldBenchmark.Run` below for the timed comparison, not the preview script. That workload used **41% fewer payload bytes** at a higher CPU cost. Timings exclude input generation, texture rendering, GPU readback and network delay. A smaller payload leaves room for more messages but does not set the video bitrate.
+
+<details>
+<summary>Field limits, byte layouts and custom shaders</summary>
+
+Provider ID: `com.kibalab.andc`. Format ID: `0x43444E41`. Multi-byte values are little-endian.
+
+- **Typed fields:** NetworkFrame 1.1 type 16 carries `originalType:u8 | 80 01 41 4E 44 43 | ANDC frame`. `MaxBytes` includes the seven-byte prefix, not the outer variable entry. Each ANDC frame has one column. Defaults are 256 array elements or 1,024 UTF-8 bytes including string-array framing. Booleans, integers, bytes and text are lossless. Numeric tolerances use the smaller of the profile and positive field limit, in degrees for rotations. `MaxError = 0` or `Lossless = true` forces exact storage.
+- **Poses:** The six-byte prefix `80 01 41 4E 44 43` precedes one Bounded Compact/2 packet. Local Hips are relative to the Animator; world Hips are absolute. Other rotations are relative to each joint's actual parent in model order. A standard fallback uses pose v4.
+- **Arrays:** The same six-byte prefix precedes a GPU-target ANDC frame with keys `<field key>.0`, `.1` and so on. `blendshapes.packed` stores index and weight (0–100) with capacity 255. `transforms.local` stores position, rotation and scale in target order. For custom columns use one `ArrayStream` per component and dispose it when replacing the profile or columns.
+
+Include [TSMPANDC.cginc](Packages/com.kibalab.tsmp.compression.andc/Shaders/TSMPANDC.cginc) before any ANDC includes. Bind `_ANDCSchema` with `profile.CreateShaderLayout(descriptor)` for a typed field or `ANDCShaderLayout.Create(schema)` for a pose or array. Channel indices start at zero.
+
+- `TSMPTryGetANDCField(channel, id, hash, expectedType, field)` validates a typed field. Read elements with `ANDCTryRead` or `ANDCTryReadBits`. Handle standard fallback separately.
+- `TSMPTryGetANDC(channel, id, hash, frame)` validates a pose or array including CRC. Use `ANDCTryField` to select a column. The lower-level `TSMPANDCTryOpen` does not verify CRC.
+- Validate once per packet, not once per vertex. Do not combine the standalone `_ANDCPacket` reader and the TSMP atlas reader in one shader pass. See the [field shader](Validation~/Assets/FieldProbe.shader) and [layout setup](Validation~/Assets/Editor/PaletteProbe.cs).
+
+</details>
+
+## Development
+
+Only [the adapter assembly](Packages/com.kibalab.tsmp.compression.andc/Runtime/K13A.TSMP.Compression.ANDC.asmdef) references both libraries. To run the Unity tests, adjust the local checkout paths in [the validation manifest](Validation~/Packages/manifest.json). The reference environment is Unity 2022.3.22f1 on Windows with Direct3D 11.
+
+<details>
+<summary>Run the Unity probes</summary>
+
+From the repository root in PowerShell, set `$unity` to the Editor executable and run:
+
+```powershell
+$project = (Resolve-Path './Validation~').Path
+& $unity -batchmode -force-d3d11 -projectPath $project -executeMethod FieldProbe.Run -logFile "$project/fields.log"
+```
+
+The field probe exercises all 15 value types and a Luma4 loopback. A graphics device is required. Do not use `-nographics`. The Play Mode probes exit Unity themselves.
+
+| Entry point | Coverage | Add `-quit` |
+| --- | --- | --- |
+| `FieldProbe.Run`, `ArrayProbe.Run` | Typed fields and packed arrays | No |
+| `PoseLoopback.Run`, `PaletteProbe.Run` | Native pose playback and baked GPU output | No |
+| `IntegrationProbe.Run` | Profile discovery and held-out motion | Yes |
+| `FieldBenchmark.Run` | CPU timing and packet sizes | Yes |
+| `FieldBuild.Run` | Windows Player build | Yes |
+
+For motion tests, run `Validation~/Prepare.ps1 -Andc <checkout>` with a local ANDC checkout containing the [required fixtures](Validation~/Prepare.ps1). Trained weights, captures and third-party rigs are not distributed here.
+
+Run the built `Validation~/Logs/FieldPlayer/Probe.exe` with `-batchmode -force-d3d11 -logFile <absolute player log>`. Check exit code 0 and `ANDC Player passed` in the log.
+
+</details>
+
+<details>
+<summary>Optional ClientSim and local SDK checks</summary>
 
 1. Run `PaletteProbe.Run` first. This generates a rig-independent skin test mesh,
    two Luma4 frames and references from the native receiver under `Assets/Fixtures`.
@@ -162,7 +177,7 @@ manifest uses Luma4 1.1.0. Do not substitute the old 0.0.3 Unity support fixture
    skin matrix row and a compressed position from another component. The
    extra GPU readbacks are only used by the probe.
 
-### Optional local SDK checks
+**Optional local SDK checks**
 
 `PaletteWorld.Build` builds a local world and reopens the bundle. `PaletteWorld.Test`
 launches a desktop client via Build & Test and requires sign-in. Neither uploads
@@ -172,3 +187,12 @@ To check a previously generated local world independently, run the same editor
 with `-batchmode -quit -executeMethod PaletteWorld.VerifyBundle -probeWorld <absolute .vrcw path>`.
 This checks readability, not client execution. See [validation results](Validation~/Results.md)
 for the scope of the measurements.
+
+</details>
+
+For a bug report, include the Unity and package versions, sender and receiver paths, profile settings and a minimal reproduction. For compression changes, include before-and-after sizes, timing and reconstruction errors on the same inputs. See the [validation results](Validation~/Results.md).
+
+
+## License
+
+[MIT](LICENSE.md) © 2026 KIBA_Labs.

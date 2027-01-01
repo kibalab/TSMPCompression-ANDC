@@ -11,6 +11,8 @@ public static class FieldBuild
         var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
         var probe = new GameObject("Player").AddComponent<FieldPlayer>();
         probe.prefab = AssetDatabase.LoadAssetAtPath<GameObject>(PoseLoopback.Prefab);
+        if (!AssetDatabase.IsValidFolder("Assets/Fixtures"))
+            AssetDatabase.CreateFolder("Assets", "Fixtures");
         const string path = "Assets/Fixtures/FieldPlayer.unity";
         if (!probe.prefab || !EditorSceneManager.SaveScene(scene, path)) throw new InvalidOperationException(path);
         var report = BuildPipeline.BuildPlayer(new[] { path }, "Logs/FieldPlayer/Probe.exe",
