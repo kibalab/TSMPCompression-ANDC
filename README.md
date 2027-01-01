@@ -85,24 +85,28 @@ Use `ArrayProbe.Run` the same way to exercise arrays.
 These probes exit Unity after Play Mode and require a graphics device. The test
 manifest uses Luma4 1.1.0. Do not substitute the old 0.0.3 Unity support fixture.
 
-### VRChat validation
+### VRChat validation in ClientSim
 
 1. Run `PaletteProbe.Run` first. This generates a rig-independent skin test mesh,
    two Luma4 frames and references from the native receiver under `Assets/Fixtures`.
 2. Run `Validation~/PrepareVrc.ps1 -Project <new directory> -Template <SDK project>`.
    The template must have the VRChat Worlds SDK installed under Packages. This
    creates a separate project with a copy of its settings and local package references.
-3. Import that project once. Run the following Unity `-executeMethod` entries in
-   separate graphics-enabled batch invocations **without** `-quit`:
-   `PaletteWorld.Build` compiles Udon programs, builds a local world and reopens
-   the bundle to verify it contains a scene;
-   `PaletteWorld.Simulate` runs the saved world in ClientSim;
-   `PaletteWorld.Test` launches one desktop client via the SDK's Build & Test.
-   Nothing is uploaded. Sign into VRChat yourself for the last test.
-4. Look for `[CompressionProbe] PASS two GPU poses` in the **client** log, not
-   just the Unity log. The test compares Hips position X and left hand quaternion X
-   with the two native references. The extra palette readback belongs to this
-   test only. It is not part of the shipped renderer.
+3. Import the project once. Keep ClientSim enabled. Run Unity with
+   `-batchmode -force-d3d11 -projectPath <new directory> -executeMethod PaletteWorld.Simulate -logFile <log path>`.
+   Omit `-quit` and `-nographics`. The test compiles Udon programs, prepares a fresh
+   scene in this dedicated project and exits after Play Mode. No world build,
+   VRChat client or sign-in is required.
+4. Check for exit code 0 and `ANDC ClientSim passed=True active=True errors=False`
+   in the Unity log. The Udon probe compares Hips position X and left hand
+   quaternion X to each native reference, then checks the root and a changing
+   skin matrix row. The extra GPU readbacks are only used by the probe.
+
+### Optional local SDK checks
+
+`PaletteWorld.Build` builds a local world and reopens the bundle. `PaletteWorld.Test`
+launches a desktop client via Build & Test and requires sign-in. Neither uploads
+a world. These are independent of the ClientSim check.
 
 To check a previously generated local world independently, run the same editor
 with `-batchmode -quit -executeMethod PaletteWorld.VerifyBundle -probeWorld <absolute .vrcw path>`.

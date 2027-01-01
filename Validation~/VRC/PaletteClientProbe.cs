@@ -14,6 +14,9 @@ public class PaletteClientProbe : UdonSharpBehaviour
     public Vector2 firstReference;
     public Vector2 secondReference;
     private byte[] _pixels = new byte[912];
+    private byte[] _skinPixels = new byte[80];
+    private Vector3 _firstRow;
+    private bool _readingSkin;
     private int _phase;
     private int _attempts;
 
@@ -32,27 +35,43 @@ public class PaletteClientProbe : UdonSharpBehaviour
             Debug.LogError("[CompressionProbe] timeout " + decoder.lastError);
             return;
         }
-        VRCAsyncGPUReadback.Request(pose, 0, this);
+        VRCAsyncGPUReadback.Request(_readingSkin ? skin : pose, 0, this);
     }
 
     public override void OnAsyncGpuReadbackComplete(VRCAsyncGPUReadbackRequest request)
     {
-        if (!request.hasError && request.TryGetData(_pixels))
+        Vector2 expected = _phase == 0 ? firstReference : secondReference;
+        if (_readingSkin)
+        {
+            if (!request.hasError && request.TryGetData(_skinPixels))
+            {
+                float root = BitConverter.ToSingle(_skinPixels, 0);
+                float flags = BitConverter.ToSingle(_skinPixels, 12);
+                Vector3 row = new Vector3(BitConverter.ToSingle(_skinPixels, 32),
+                    BitConverter.ToSingle(_skinPixels, 36), BitConverter.ToSingle(_skinPixels, 40));
+                Debug.Log("[CompressionProbe] skin=" + _phase + " root=" + root + " row=" + row);
+                if (flags == 6f && Mathf.Abs(root - expected.x) < 0.0005f && row.sqrMagnitude > 0f &&
+                    (_phase == 0 || (row - _firstRow).sqrMagnitude > 0.000001f))
+                {
+                    _readingSkin = false;
+                    _phase++;
+                    if (_phase == 2)
+                    {
+                        Debug.Log("[CompressionProbe] PASS two GPU poses");
+                        return;
+                    }
+                    _firstRow = row;
+                    decoder.sourceTexture = second;
+                }
+            }
+        }
+        else if (!request.hasError && request.TryGetData(_pixels))
         {
             float x = BitConverter.ToSingle(_pixels, 16 * (int)HumanBodyBones.LeftHand);
             float root = BitConverter.ToSingle(_pixels, 16 * 55);
-            Vector2 expected = _phase == 0 ? firstReference : secondReference;
             Debug.Log("[CompressionProbe] phase=" + _phase + " root=" + root + " hand=" + x);
             if (Mathf.Abs(root - expected.x) < 0.0005f && Mathf.Abs(x - expected.y) < 0.0005f)
-            {
-                _phase++;
-                if (_phase == 2)
-                {
-                    Debug.Log("[CompressionProbe] PASS two GPU poses");
-                    return;
-                }
-                decoder.sourceTexture = second;
-            }
+                _readingSkin = true;
         }
         SendCustomEventDelayedSeconds(nameof(Probe), 1f);
     }
