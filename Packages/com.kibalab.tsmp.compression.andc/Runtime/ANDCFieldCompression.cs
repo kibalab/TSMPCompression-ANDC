@@ -1,0 +1,59 @@
+using System;
+using K13A.ANDC;
+using UnityEngine;
+using UnityEngine.Scripting;
+
+namespace K13A.TSMP.Compression
+{
+    [Preserve, TSMPCompressionProvider("com.kibalab.andc", "ANDC")]
+    [CreateAssetMenu(menuName = "TSMP/Compression/ANDC Fields")]
+    public sealed class ANDCFieldCompression : TSMPFieldCompression
+    {
+        public bool lossless;
+        [Min(1)] public int arrayCapacity = 256;
+        [Min(2)] public int stringBytes = 1024;
+        public Vector2 range = new Vector2(-64, 64);
+        [Min(0.000001f)] public float maxError = 0.001f;
+        [Range(0.01f, 5f)] public float maxDegrees = 0.25f;
+        public override uint FormatId => 0x43444E41;
+
+        public override bool Supports(NetworkValueType type) =>
+            type >= NetworkValueType.Bool && type <= NetworkValueType.UTF8StringArray;
+
+        public ANDCSchema CreateSchema(CompressionFieldDescriptor descriptor)
+        {
+            if (!Supports(descriptor.Type)) throw new ArgumentException("Unsupported field type.");
+            var type = (FieldType)descriptor.Type;
+            var scalar = type >= FieldType.BoolArray ? type - 8 : type;
+            int capacity = descriptor.Capacity;
+            if (capacity == 0) capacity = scalar == FieldType.UTF8String ? stringBytes : arrayCapacity;
+            var field = new ANDCField(descriptor.Key, type, capacity);
+            if (!lossless && !descriptor.Lossless && scalar >= FieldType.Float32 && scalar <= FieldType.Quaternion)
+            {
+                field.policy = CompressionPolicy.ErrorBounded;
+                field.minimum = range.x;
+                field.maximum = range.y;
+                field.tolerance = scalar == FieldType.Quaternion ? maxDegrees : maxError;
+                if (descriptor.MaxError > 0) field.tolerance = Math.Min(field.tolerance, descriptor.MaxError);
+            }
+            return new ANDCSchema(DecoderTarget.Gpu, field);
+        }
+
+        public override bool TryCreateContext(CompressionFieldDescriptor field,
+            out FieldCompressionContext context, out string error)
+        {
+            try
+            {
+                context = new FieldContext(CreateSchema(field));
+                error = null;
+                return true;
+            }
+            catch (ArgumentException e)
+            {
+                context = null;
+                error = e.Message;
+                return false;
+            }
+        }
+    }
+}
