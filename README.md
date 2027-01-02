@@ -95,6 +95,8 @@ For fixed-length arrays choose **Layout → Bounded Compact** on both sides. Thi
 
 An Adaptive pose that misses a constrained packet budget tries FitBudget before giving up. This costs additional CPU only on failure. In TSMP Core 1.3.0 on native Unity, **Network → Fit Remaining Payload** also offers one oversized field the remaining frame space. It is off by default. See [measured tradeoffs](Validation~/Results.md#shared-payload-retry).
 
+With **ANDC > Profile Analyzer** available, select **TSMP NetworkFrame (one field)**. Use a 160 B packet limit for a 166 B pose value or a 141 B limit for a 148 B numeric value. The comparison includes 25 B of single-field framing plus 6 B (pose) or 7 B (numeric). The reference pose assumes one extra Hips rotation and full root motion. This is not a whole video frame or a shared-traffic simulation. Set the Q8 switch to match the primary importer. The preset enables the adapter's FitBudget retry.
+
 ## Receiver compatibility
 
 These are read paths for **compressed** data sent by native Unity.

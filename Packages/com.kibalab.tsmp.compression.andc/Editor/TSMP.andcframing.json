@@ -1,0 +1,9 @@
+{
+  "label": "TSMP NetworkFrame (one field)",
+  "sharedBytes": 25,
+  "controlPrefix": 7,
+  "posePrefix": 6,
+  "referencePoseHeader": 27,
+  "referenceJointBytes": 6,
+  "retryPose": true
+}
