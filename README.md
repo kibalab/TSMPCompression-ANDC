@@ -87,6 +87,8 @@ Start with **Automatic Budget** for poses and arrays, or **Byte Limit** set to z
 
 When fallback is disabled or the standard value also exceeds the active limit, no new value is sent for that field. Other fields can still be sent. A shader that expects only compressed packets must disable fallback at the sender or read both representations.
 
+For fixed-length arrays choose **Layout → Bounded Compact** on both sides. This uses ANDC Compact/2 and saves 12 bytes per update on the [128-channel fixture](Validation~/Results.md#numeric-field-measurements). With that model, range 0–1 and error .002, a 148 B field budget covers the 141 B packed packet plus the 7 B prefix. It cannot fit a full raw fallback. Use Standard (the default) for changing lengths. Receivers reject a different schema.
+
 ## Receiver compatibility
 
 These are read paths for **compressed** data sent by native Unity.
@@ -153,6 +155,7 @@ The field probe exercises all 15 value types and a Luma4 loopback. A graphics de
 | `IntegrationProbe.Run` | Profile discovery and held-out motion | Yes |
 | `FieldBenchmark.Run` | CPU timing and packet sizes | Yes |
 | `NumericBenchmark.Run` | 128 correlated values with and without a predictor; prepare `Lights.andc` first | Yes |
+| `NumericGpuProbe.Run` | Numeric field playback through Luma4 and the shader channel; same fixture | No |
 | `FieldBuild.Run` | Windows Player build | Yes |
 
 For motion tests, run `Validation~/Prepare.ps1 -Andc <checkout>` with a local ANDC checkout containing the [required fixtures](Validation~/Prepare.ps1). Trained weights, captures and third-party rigs are not distributed here.

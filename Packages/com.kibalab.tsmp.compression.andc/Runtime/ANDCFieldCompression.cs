@@ -5,6 +5,8 @@ using UnityEngine.Scripting;
 
 namespace K13A.TSMP.Compression
 {
+    public enum ANDCFieldLayout { Standard, BoundedCompact }
+
     [Preserve, TSMPCompressionProvider("com.kibalab.andc", "ANDC")]
     [CreateAssetMenu(menuName = "TSMP/Compression/ANDC Fields")]
     public sealed class ANDCFieldCompression : TSMPFieldCompression
@@ -12,6 +14,8 @@ namespace K13A.TSMP.Compression
         public bool lossless;
         [Tooltip("Optional predictor for matching numeric arrays. Use the same model on both peers.")]
         public ANDCVectorModel model;
+        [Tooltip("Bounded Compact/2 requires a model and exactly one full-length numeric array.")]
+        public ANDCFieldLayout layout;
         [Min(1)] public int arrayCapacity = 256;
         [Min(2)] public int stringBytes = 1024;
         public Vector2 range = new Vector2(-64, 64);
@@ -37,6 +41,8 @@ namespace K13A.TSMP.Compression
                 field.maximum = range.y;
                 field.tolerance = scalar == FieldType.Quaternion ? maxDegrees : maxError;
                 if (descriptor.MaxError > 0) field.tolerance = Math.Min(field.tolerance, descriptor.MaxError);
+                if (type != scalar && layout == ANDCFieldLayout.BoundedCompact && !model)
+                    throw new ArgumentException("Bounded Compact/2 needs a vector model: " + descriptor.Key);
                 if (model && type != scalar)
                 {
                     int stride = scalar switch
@@ -51,6 +57,8 @@ namespace K13A.TSMP.Compression
                         field.capacity != model.InputBytes / stride || model.InputBytes % stride != 0)
                         throw new ArgumentException("The ANDC model does not match the array type or capacity: " + descriptor.Key);
                     field.model = model;
+                    if (layout == ANDCFieldLayout.BoundedCompact)
+                        return ANDCSchema.BoundedCompact(DecoderTarget.Gpu, field);
                 }
             }
             return new ANDCSchema(DecoderTarget.Gpu, field);

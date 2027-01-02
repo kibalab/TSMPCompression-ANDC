@@ -85,6 +85,8 @@ public sealed class StageLightSync : TSMPNetworkBehaviour
 
 대체 전송을 끄거나 표준 형식도 제한을 넘으면 해당 값은 이번 전송에서 빠집니다. 다른 필드는 계속 보낼 수 있습니다. 압축 전용 셰이더라면 대체 전송을 끄거나 두 형식을 모두 읽도록 구현하세요.
 
+길이가 고정된 배열은 양쪽에서 **Layout → Bounded Compact**를 선택하세요. ANDC Compact/2를 사용해 [128채널 시험](Validation~/Results.md#numeric-field-measurements)에서 매번 12 B를 절약했습니다. 해당 모델의 범위가 0~1이고 오차가 0.002면 패킹 141 B와 헤더 7 B에 필드 예산 148 B가 필요합니다. 원본 대체 전송까지 가능한 예산은 아닙니다. 길이가 변하면 기본값인 Standard를 사용하세요. 수신 측은 다른 스키마를 거부합니다.
+
 ## 수신 호환성
 
 일반 Unity가 송신하는 **압축된 값** 기준입니다.
