@@ -36,11 +36,15 @@ public static class FrameBudgetProbe
         Require(reader.ReadUInt32() == 0x50444e41 && reader.ReadInt32() == model.JointCount, "fixture");
         for (int j = 0; j < model.JointCount; j++) Require(reader.ReadByte() == (byte)model.Joint(j), "layout");
         long first = reader.BaseStream.Position;
+        var setting = typeof(EncoderNativeSendState).GetProperty("FitRemainingPayload");
+        Require(setting != null, "Update TSMP Core to a version with Fit Remaining Payload");
         foreach (int budget in new[] { 1024, 600, 560 })
+        foreach (bool fit in new[] { false, true })
         {
             reader.BaseStream.Position = first;
             const int samples = 1200;
             var state = new EncoderNativeSendState();
+            setting.SetValue(state, fit);
             var cache = new Dictionary<Type, TransSyncMetadata.Cache>();
             byte[] payload = new byte[2048], encoded = null;
             int offset = 0, start = -1, count = 0, sent = 0, full = 0, peak = 0;
@@ -78,7 +82,7 @@ public static class FrameBudgetProbe
                 peak = Math.Max(peak, bytes);
                 ticks += elapsed;
             }
-            UnityEngine.Debug.Log($"ANDC budget cap={budget} sent={sent}/{samples * rigs.Count} full={full} " +
+            UnityEngine.Debug.Log($"ANDC budget cap={budget} fit={fit} sent={sent}/{samples * rigs.Count} full={full} " +
                 $"peak={peak} txUs={ticks * 1e6 / Stopwatch.Frequency / samples:F2} maxDeg={worst:F6}");
             state.Reset();
             Require(sent > 0 && (budget != 1024 || full == samples), "unexpected skips");

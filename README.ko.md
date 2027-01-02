@@ -87,6 +87,8 @@ public sealed class StageLightSync : TSMPNetworkBehaviour
 
 길이가 고정된 배열은 양쪽에서 **Layout → Bounded Compact**를 선택하세요. ANDC Compact/2를 사용해 [128채널 시험](Validation~/Results.md#numeric-field-measurements)에서 매번 12 B를 절약했습니다. 해당 모델의 범위가 0~1이고 오차가 0.002면 패킹 141 B와 헤더 7 B에 필드 예산 148 B가 필요합니다. 원본 대체 전송까지 가능한 예산은 아닙니다. 길이가 변하면 기본값인 Standard를 사용하세요. 수신 측은 다른 스키마를 거부합니다.
 
+Adaptive 포즈가 지정한 패킷 상한을 넘으면 포기하기 전에 FitBudget을 시도합니다. 실패한 경우에만 CPU 비용이 추가됩니다. 이 기능을 지원하는 일반 Unity 송신기에서 **Network → Fit Remaining Payload**를 켜면 프레임 잔여 공간을 초과한 필드 하나를 더 작은 예산으로 재시도합니다. 기본은 꺼짐입니다. [측정 결과](Validation~/Results.md#shared-payload-retry)를 참고하세요.
+
 ## 수신 호환성
 
 일반 Unity가 송신하는 **압축된 값** 기준입니다.
