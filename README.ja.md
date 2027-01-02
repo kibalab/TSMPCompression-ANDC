@@ -85,6 +85,8 @@ public sealed class StageLightSync : TSMPNetworkBehaviour
 
 切り替えが無効な場合や標準形式も上限を超える場合、その値は今回の送信から外れます。ほかのフィールドは送信できます。圧縮専用のシェーダーを使う場合は切り替えを無効にするか、両形式に対応させてください。
 
+固定長配列は両側で **Layout → Bounded Compact** を選択できます。ANDC Compact/2 を使い、[128 チャンネルの試験](Validation~/Results.md#numeric-field-measurements)では毎回 12 B 削減できました。このモデルで範囲が 0～1、誤差が 0.002 なら、パックした 141 B とヘッダー 7 B に対してフィールド上限は 148 B です。元の配列はこの上限に収まりません。長さが変わる場合は既定の Standard を使ってください。受信側は異なるスキーマを拒否します。
+
 ## 受信環境
 
 通常の Unity から送る**圧縮済みの値**を対象にしています。

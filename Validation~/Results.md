@@ -18,6 +18,13 @@ Sizes include the TSMP envelope. Timings vary across executions.
 All values were applied. The model reduces the mean by 60.2% vs range-matched packing,
 at extra CPU cost. It does not reduce peak size on this input.
 
+With the same data and model, a second run compared Standard (73.64 B mean, 185 B peak,
+12.46 / 11.25 us) with Bounded Compact/2 (57 / 61.64 / 57 / 173 / 173 B,
+13.78 / 14.94 us). Both applied all 1,200 updates with max error .0019858.
+The 12 B saving is not a speedup. `NumericGpuProbe.Run` checked both layouts at
+frames 1, 25, 100 and 101 through Luma4 and channel 0. All 1,024 GPU values differed
+from the CPU by less than .00001 and from the source by at most .001945.
+
 ## Typed field integration
 
 Core `1c6109c`, adapter `ad65455`, Unity 2022.3.22f1, Windows x64,
