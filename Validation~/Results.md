@@ -1,5 +1,56 @@
 # Integration checks
 
+## Shared payload retry
+
+`FrameBudgetProbe.Run` uses four independent senders with the same synchronized holdout
+motion, 51 joints, Linear128 Adaptive, 0.25 degrees. Unity 2022.3.22f1 Editor, Windows,
+64 warmups then 1,200 frames per row. Times include native capture, compression, payload
+build and commit, not textures or transport. Decoding every emitted pose measured at most
+0.249660 degrees. Counts are scheduled fields, not received video frames.
+
+| NetworkFrame cap | Poses sent / 4,800, off → on | Complete frames / 1,200 | Mean send us |
+| --- | --- | --- | --- |
+| 1,024 B | 4,800 → 4,800 | 1,200 → 1,200 | 280.82 → 281.73 |
+| 600 B | 4,632 → 4,669 | 1,032 → 1,069 | 279.01 → 295.92 |
+| 560 B | 3,600 → 3,600 | 0 → 0 | 279.20 → 283.44 |
+
+At 600 B one retry reduced deferrals from 168 to 131 (+6.1% send time).
+It cannot reclaim earlier fields or guarantee that a severely undersized frame will fit.
+Use a Core with `EncoderNativeSendState.FitRemainingPayload` to run the comparison.
+
+## Numeric field measurements
+
+Run `NumericBenchmark.Run` with the ANDC validation fixture `Generated/Lights.andc` copied by
+`Prepare.ps1`. Unity 2022.3.22f1 Editor, Windows D3D11, 128 warmups then 1,200 independent
+updates from the synthetic lighting holdout. One TransSync field per NetworkFrame, always sent.
+Timing means cover native payload build/commit and application, not texture I/O or transport.
+Sizes include the TSMP envelope. Timings vary across executions.
+
+| Configuration | Min / mean / p95 / p99 / max B | Max error | Send / apply us |
+| --- | --- | ---: | ---: |
+| Raw | 537 / 537 / 537 / 537 / 537 | 0 | 4.74 / 12.66 |
+| Default | 313 / 313 / 313 / 313 / 313 | .0009766 | 13.04 / 13.62 |
+| Packed [0,1], .002 | 185 / 185 / 185 / 185 / 185 | .0019608 | 12.20 / 12.68 |
+| Same range and tolerance, vector model | 69 / 73.64 / 69 / 185 / 185 | .0019858 | 15.17 / 14.81 |
+
+All values were applied. The model reduces the mean by 60.2% vs range-matched packing,
+at extra CPU cost. It does not reduce peak size on this input.
+
+With the same data and model, a second run compared Standard (73.64 B mean, 185 B peak,
+12.46 / 11.25 us) with Bounded Compact/2 (57 / 61.64 / 57 / 173 / 173 B,
+13.78 / 14.94 us). Both applied all 1,200 updates with max error .0019858.
+The 12 B saving is not a speedup. `NumericGpuProbe.Run` checked both layouts at
+frames 1, 25, 100 and 101 through Luma4 and channel 0. All 1,024 GPU values differed
+from the CPU by less than .00001 and from the source by at most .001945.
+
+With ANDC 0.3.0, enable **Quantize Corrections** on the numeric `Lights.andc`
+importer, apply and repeat both probes. The compact NetworkFrame size in this
+run was 57 / 59.47 / 57 / 105 / 173 B, maximum error .0019997. Frame 25
+fell from 173 to 99 B and frame 100 still took 173 B. These sizes include
+25 B of NetworkFrame overhead for this one-field example. The 148 B value
+limit covers the 7 B provider prefix plus the 141 B packed ANDC body.
+Neither the mean nor p99 guarantees delivery under a smaller limit.
+
 ## Typed field integration
 
 Core `1c6109c`, adapter `ad65455`, Unity 2022.3.22f1, Windows x64,

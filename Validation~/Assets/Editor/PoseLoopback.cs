@@ -67,6 +67,7 @@ public sealed class PoseLoopback : FieldTestRig, IDisposable
             if (test == "GPU") Start(PaletteProbe.Check());
             if (test == "Arrays") Start(ArrayProbe.Check());
             if (test == "Fields") Start(FieldProbe.Check());
+            if (test == "Numeric") Start(NumericGpuProbe.Check());
         };
     }
 

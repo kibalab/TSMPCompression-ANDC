@@ -8,9 +8,9 @@ Use [ANDC](https://github.com/kibalab/ANDC) to compress selected fields, transfo
 
 ## Install
 
-Start with **Unity 2022.3**, [TSMP Core 1.2.0](https://github.com/kibalab/TSMP-Core/releases/tag/v1.2.0) and a codec such as [Luma4](https://github.com/kibalab/TSMPCodec-Luma4). The adapter is not a standalone codec.
+Start with **Unity 2022.3**, [TSMP Core 1.3.0](https://github.com/kibalab/TSMP-Core/releases/tag/v1.3.0) and a codec such as [Luma4](https://github.com/kibalab/TSMPCodec-Luma4). The adapter is not a standalone codec.
 
-- **[VPM](https://vpm.kiba.red/) or a UPM registry:** Install Core and a codec. If the registry supplies both dependencies, Core pulls in the adapter (`com.kibalab.tsmp.compression.andc`), which pulls in ANDC (`com.kibalab.andc`). In VPM, update the adapter to 0.1.1 to request ANDC 0.2.1 or later. In UPM, Core 1.2.0 requests adapter 0.1.0. To use this patch, add adapter 0.1.1 directly to your project. It requests ANDC 0.2.1.
+- **[VPM](https://vpm.kiba.red/) or UPM registry:** Install Core 1.3.0 and a codec. Core requests adapter 0.2.0, which requests ANDC 0.3.0. These are minimum versions in VPM and exact dependencies in UPM. Remove older direct pins or update them together.
 - **Local UPM packages:** Add [all four package paths](https://kibalab.github.io/TSMP-Core/getting-started/installation/?platform=unity#package-installation) to the project's `Packages/manifest.json` together.
 
 **Update receivers first.** Older decoders can reject an entire frame containing a compressed field. Rebuild receiving shaders before sending new pose formats.
@@ -69,6 +69,8 @@ To change one field, use **Field Compression**. **Inherit** follows the componen
 
 ## Pick a profile
 
+For correlated numeric arrays, create an **ANDC Fields** asset and assign the imported vector **Model** to that field's profile on both peers. Match the training order, range and error limit. Without an explicit field capacity the model sets the element count. A conflicting capacity or rotation type is rejected. Standard layout uses the predictor only on full arrays; shorter arrays can still use ordinary packing. Scalars and lossless fields bypass the model. Regenerate the shader layout after changing settings.
+
 Choose **Compression > New** on the component. Share the profile asset between endpoints or match its settings. Changes affect every component using that asset. Call `Invalidate()` after changing a profile from code.
 
 | Data | Profile | What must match |
@@ -84,6 +86,12 @@ Start with **Automatic Budget** for poses and arrays, or **Byte Limit** set to z
 - **Humanoid Pose** keeps a successful compressed packet even if standard v4 would be smaller. It tries v4 only on failure, including a missed byte limit.
 
 When fallback is disabled or the standard value also exceeds the active limit, no new value is sent for that field. Other fields can still be sent. A shader that expects only compressed packets must disable fallback at the sender or read both representations.
+
+For fixed-length arrays choose **Layout → Bounded Compact** on both sides. This uses ANDC Compact/2 and saves 12 bytes per update on the [128-channel fixture](Validation~/Results.md#numeric-field-measurements). With that model, range 0–1 and error .002, a 148 B field budget covers the 141 B packed packet plus the 7 B prefix. It cannot fit a full raw fallback. Use Standard (the default) for changing lengths. Receivers reject a different schema.
+
+**Optional 8-bit corrections.** Update CPU receivers and rebuild receiving shaders with ANDC 0.3.0 first. Enable **Quantize Corrections** on the sender's numeric ANDV importer, not the field profile. The default is off. This permits [control 28](https://kibalab.github.io/ANDC/packets/#numeric-corrections) for eligible Bounded Compact arrays, not rotations. On the same fixture the mean NetworkFrame shrank from 61.64 to 59.47 B, but the peak remained 173 B (148 B value + 25 B framing). This profile accepts one model, not a list of predictors.
+
+An Adaptive pose that misses a constrained packet budget tries FitBudget before giving up. This costs additional CPU only on failure. In TSMP Core 1.3.0 on native Unity, **Network → Fit Remaining Payload** also offers one oversized field the remaining frame space. It is off by default. See [measured tradeoffs](Validation~/Results.md#shared-payload-retry).
 
 ## Receiver compatibility
 
@@ -150,6 +158,8 @@ The field probe exercises all 15 value types and a Luma4 loopback. A graphics de
 | `PoseLoopback.Run`, `PaletteProbe.Run` | Native pose playback and baked GPU output | No |
 | `IntegrationProbe.Run` | Profile discovery and held-out motion | Yes |
 | `FieldBenchmark.Run` | CPU timing and packet sizes | Yes |
+| `NumericBenchmark.Run` | 128 correlated values with and without a predictor; prepare `Lights.andc` first | Yes |
+| `NumericGpuProbe.Run` | Numeric field playback through Luma4 and the shader channel; same fixture | No |
 | `FieldBuild.Run` | Windows Player build | Yes |
 
 For motion tests, run `Validation~/Prepare.ps1 -Andc <checkout>` with a local ANDC checkout containing the [required fixtures](Validation~/Prepare.ps1). Trained weights, captures and third-party rigs are not distributed here.
