@@ -69,6 +69,8 @@ To change one field, use **Field Compression**. **Inherit** follows the componen
 
 ## Pick a profile
 
+For correlated numeric arrays, create an **ANDC Fields** asset and assign the imported vector **Model** to that field's profile on both peers. Match the training order, range and error limit. Without an explicit field capacity the model sets the element count. A conflicting capacity or rotation type is rejected. Standard layout uses the predictor only on full arrays; shorter arrays can still use ordinary packing. Scalars and lossless fields bypass the model. Regenerate the shader layout after changing settings.
+
 Choose **Compression > New** on the component. Share the profile asset between endpoints or match its settings. Changes affect every component using that asset. Call `Invalidate()` after changing a profile from code.
 
 | Data | Profile | What must match |
@@ -150,6 +152,7 @@ The field probe exercises all 15 value types and a Luma4 loopback. A graphics de
 | `PoseLoopback.Run`, `PaletteProbe.Run` | Native pose playback and baked GPU output | No |
 | `IntegrationProbe.Run` | Profile discovery and held-out motion | Yes |
 | `FieldBenchmark.Run` | CPU timing and packet sizes | Yes |
+| `NumericBenchmark.Run` | 128 correlated values with and without a predictor; prepare `Lights.andc` first | Yes |
 | `FieldBuild.Run` | Windows Player build | Yes |
 
 For motion tests, run `Validation~/Prepare.ps1 -Andc <checkout>` with a local ANDC checkout containing the [required fixtures](Validation~/Prepare.ps1). Trained weights, captures and third-party rigs are not distributed here.

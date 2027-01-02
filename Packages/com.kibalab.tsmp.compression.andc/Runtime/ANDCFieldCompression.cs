@@ -10,6 +10,8 @@ namespace K13A.TSMP.Compression
     public sealed class ANDCFieldCompression : TSMPFieldCompression
     {
         public bool lossless;
+        [Tooltip("Optional predictor for matching numeric arrays. Use the same model on both peers.")]
+        public ANDCVectorModel model;
         [Min(1)] public int arrayCapacity = 256;
         [Min(2)] public int stringBytes = 1024;
         public Vector2 range = new Vector2(-64, 64);
@@ -35,6 +37,21 @@ namespace K13A.TSMP.Compression
                 field.maximum = range.y;
                 field.tolerance = scalar == FieldType.Quaternion ? maxDegrees : maxError;
                 if (descriptor.MaxError > 0) field.tolerance = Math.Min(field.tolerance, descriptor.MaxError);
+                if (model && type != scalar)
+                {
+                    int stride = scalar switch
+                    {
+                        FieldType.Float32 => 4,
+                        FieldType.Vector2 => 8,
+                        FieldType.Vector3 => 12,
+                        _ => 16
+                    };
+                    if (descriptor.Capacity == 0) field.capacity = model.InputBytes / stride;
+                    if (model.Rotations != (scalar == FieldType.Quaternion) ||
+                        field.capacity != model.InputBytes / stride || model.InputBytes % stride != 0)
+                        throw new ArgumentException("The ANDC model does not match the array type or capacity: " + descriptor.Key);
+                    field.model = model;
+                }
             }
             return new ANDCSchema(DecoderTarget.Gpu, field);
         }
