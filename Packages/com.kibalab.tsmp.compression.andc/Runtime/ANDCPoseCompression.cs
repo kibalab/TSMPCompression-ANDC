@@ -9,6 +9,10 @@ namespace K13A.TSMP.Compression
     public sealed class ANDCPoseCompression : TSMPPoseCompression
     {
         public ANDCModel model;
+        [Tooltip("Up to three extra v2 models with the same joint order. Include all candidates on receivers and re-bake GPU palettes.")]
+        public ANDCModel[] alternatives = Array.Empty<ANDCModel>();
+        [Min(1), Tooltip("Encodes between searches. A packet that does not fit triggers an immediate search.")]
+        public int selectionInterval = 30;
         [Range(0.01f, 5f)] public float maxDegrees = 0.25f;
         public PoseSearch search = PoseSearch.Adaptive;
         public override uint FormatId => 0x43444E41;
@@ -64,10 +68,26 @@ namespace K13A.TSMP.Compression
             if (!model || !model.VectorModel)
                 throw new ArgumentException("Assign an ANDC v2 rotation model.");
             var schema = ANDCSchema.BoundedPose(model.VectorModel, maxDegrees);
-            if (space == HumanoidRootSyncSpace.Local) return schema;
-            var position = schema[0];
-            position.key = "hips.world";
-            return ANDCSchema.BoundedCompact(schema.Target, position, schema[1], schema[2]);
+            if (space == HumanoidRootSyncSpace.World)
+            {
+                var position = schema[0];
+                position.key = "hips.world";
+                schema = ANDCSchema.BoundedCompact(schema.Target, position, schema[1], schema[2]);
+            }
+            if (alternatives == null || alternatives.Length == 0) return schema;
+            if (alternatives.Length > 3) throw new ArgumentException("Choose at most three alternative pose models.");
+            var vectors = new ANDCVectorModel[alternatives.Length];
+            for (int i = 0; i < alternatives.Length; i++)
+            {
+                var other = alternatives[i];
+                if (!other || !other.VectorModel || other.JointCount != model.JointCount)
+                    throw new ArgumentException($"Alternative {i + 1} needs a v2 model with {model.JointCount} joints.");
+                for (int j = 0; j < model.JointCount; j++)
+                    if (other.Joint(j) != model.Joint(j))
+                        throw new ArgumentException($"Alternative {i + 1}: expected {model.Joint(j)} at joint {j}.");
+                vectors[i] = other.VectorModel;
+            }
+            return schema.WithAlternatives(vectors);
         }
 
         public override bool TryCreateContext(PoseLayout layout, out PoseCompressionContext context, out string error)
@@ -91,7 +111,7 @@ namespace K13A.TSMP.Compression
                     matched |= 1UL << index;
                     indices[i] = index;
                 }
-                context = new PoseContext(schema, indices, search);
+                context = new PoseContext(schema, indices, search, Math.Max(1, selectionInterval));
                 error = null;
                 return true;
             }

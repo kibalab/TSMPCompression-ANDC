@@ -13,10 +13,10 @@ namespace K13A.TSMP.Compression
         public override bool IsLossless => _frame.Schema[0].policy == CompressionPolicy.Lossless;
         public override float MaxError => IsLossless ? 0 : _frame.Schema[0].tolerance;
 
-        public FieldContext(ANDCSchema schema)
+        public FieldContext(ANDCSchema schema, int selectionInterval)
         {
             _frame = new ANDCFrame(schema);
-            _stream = new ANDCStream(schema);
+            _stream = new ANDCStream(schema) { SelectionInterval = selectionInterval };
         }
 
         public override bool TryCompress(object value, int count, byte[] destination, int offset,

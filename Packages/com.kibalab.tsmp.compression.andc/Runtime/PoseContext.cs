@@ -12,10 +12,10 @@ namespace K13A.TSMP.Compression
 
         public override int MaxPacketSize => _frame.Schema.MaxPacketSize;
 
-        internal PoseContext(ANDCSchema schema, int[] indices, PoseSearch search)
+        internal PoseContext(ANDCSchema schema, int[] indices, PoseSearch search, int selectionInterval)
         {
             _frame = new ANDCFrame(schema);
-            _stream = new ANDCStream(schema) { Search = search };
+            _stream = new ANDCStream(schema) { Search = search, SelectionInterval = selectionInterval };
             _indices = indices;
             _joints = new Quaternion[indices.Length];
         }
