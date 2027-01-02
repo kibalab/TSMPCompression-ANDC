@@ -28,7 +28,36 @@ public static class NumericBenchmark
         Require(profile.model, "Run Prepare.ps1 with a generated Lights.andc fixture");
         CheckSchema(profile);
         Compare("model", profile);
+        profile.layout = ANDCFieldLayout.BoundedCompact;
+        CheckCompact(profile);
+        Compare("compact", profile);
         UnityEngine.Object.DestroyImmediate(profile);
+    }
+
+    private static void CheckCompact(ANDCFieldCompression profile)
+    {
+        var field = new CompressionFieldDescriptor("values", NetworkValueType.Float32Array,
+            new CompressableAttribute { Capacity = 128 });
+        var model = profile.model;
+        profile.model = null;
+        Require(!profile.TryCreateContext(field, out _, out _), "missing model");
+        profile.model = model;
+        Require(profile.TryCreateContext(field, out var compact, out string error), error);
+        using (compact)
+        {
+            var input = new float[128];
+            Fill(input, 100);
+            var packet = new byte[compact.MaxPacketSize + 7];
+            Require(!compact.TryCompress(new float[127], 127, packet, 7, 141, out _), "partial input");
+            Require(!compact.TryCompress(input, 128, packet, 7, 140, out _), "too small budget");
+            Require(compact.TryCompress(input, 128, packet, 7, 141, out int n) && n == 141, "packed budget");
+            profile.layout = ANDCFieldLayout.Standard;
+            Require(profile.TryCreateContext(field, out var standard, out error), error);
+            using (standard) Require(!standard.TryDecompress(packet, 7, n, out _), "wrong schema");
+            profile.layout = ANDCFieldLayout.BoundedCompact;
+            packet[8] ^= 1;
+            Require(!compact.TryDecompress(packet, 7, n, out _), "corrupt packet");
+        }
     }
 
     private static void CheckSchema(ANDCFieldCompression profile)
