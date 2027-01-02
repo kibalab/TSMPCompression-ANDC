@@ -8,9 +8,9 @@ TSMP がテクスチャを生成する前に、選択したフィールド、Tra
 
 ## インストール
 
-Unity 2022.3 に [TSMP Core 1.2.0](https://github.com/kibalab/TSMP-Core/releases/tag/v1.2.0) と [Luma4](https://github.com/kibalab/TSMPCodec-Luma4) などのコーデックを導入します。アダプター自体は映像コーデックではありません。
+Unity 2022.3 に [TSMP Core 1.3.0](https://github.com/kibalab/TSMP-Core/releases/tag/v1.3.0) と [Luma4](https://github.com/kibalab/TSMPCodec-Luma4) などのコーデックを導入します。アダプター自体は映像コーデックではありません。
 
-- **[VPM](https://vpm.kiba.red/) または UPM レジストリ**：依存先が登録済みなら、Core がアダプター（`com.kibalab.tsmp.compression.andc`）を、アダプターが ANDC（`com.kibalab.andc`）をインストールします。VPM でアダプターを 0.1.1 に更新すると ANDC 0.2.1 以上を要求します。UPM では Core 1.2.0 がアダプター 0.1.0 を指定するため、このパッチを使うにはプロジェクトにアダプター 0.1.1 を直接追加してください。このバージョンは ANDC 0.2.1 を指定します。
+- **[VPM](https://vpm.kiba.red/) または UPM レジストリ**：Core 1.3.0 とコーデックを導入します。Core はアダプター 0.2.0 を、アダプターは ANDC 0.3.0 を要求します。VPM では最小バージョン、UPM では指定バージョンです。以前のバージョンを直接指定している場合は更新または解除してください。
 - **ローカル UPM**：プロジェクトの `Packages/manifest.json` に [4 パッケージのパス](https://kibalab.github.io/TSMP-Core/ja/getting-started/installation/?platform=unity#package-installation)をまとめて追加します。
 
 **受信側から更新してください。** 古いデコーダーは圧縮フィールドが一つでもあるとフレーム全体を拒否する場合があります。新しいポーズ形式を送信する前に受信シェーダーも再ビルドしてください。
@@ -86,6 +86,8 @@ public sealed class StageLightSync : TSMPNetworkBehaviour
 切り替えが無効な場合や標準形式も上限を超える場合、その値は今回の送信から外れます。ほかのフィールドは送信できます。圧縮専用のシェーダーを使う場合は切り替えを無効にするか、両形式に対応させてください。
 
 固定長配列は両側で **Layout → Bounded Compact** を選択できます。ANDC Compact/2 を使い、[128 チャンネルの試験](Validation~/Results.md#numeric-field-measurements)では毎回 12 B 削減できました。このモデルで範囲が 0～1、誤差が 0.002 なら、パックした 141 B とヘッダー 7 B に対してフィールド上限は 148 B です。元の配列はこの上限に収まりません。長さが変わる場合は既定の Standard を使ってください。受信側は異なるスキーマを拒否します。
+
+**8 ビット補正（任意）。** 先に受信側の CPU コードとシェーダーを ANDC 0.3.0 で更新し、再ビルドします。送信側のフィールド設定ではなく数値 ANDV インポーターで **Quantize Corrections** を有効にします。既定はオフです。条件を満たす Bounded Compact 配列で[制御値 28](https://kibalab.github.io/ANDC/ja/packets/#numeric-corrections) を許可します。回転は対象外です。同じ試験で NetworkFrame の平均は 61.64 B から 59.47 B に減りましたが、最大は 173 B（値 148 B + フレーム構成 25 B）のままでした。フィールド設定に指定できるモデルは 1 個です。
 
 Adaptive のポーズが指定したパケット上限に収まらない場合、FitBudget を試します。追加の CPU 負荷は失敗時だけです。対応する通常の Unity 送信側で **Network → Fit Remaining Payload** を有効にすると、残り容量に収まらないフィールドを一つだけ小さい予算で再試行します。初期値はオフです。[実測値](Validation~/Results.md#shared-payload-retry)を参照してください。
 

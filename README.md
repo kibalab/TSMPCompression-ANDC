@@ -8,9 +8,9 @@ Use [ANDC](https://github.com/kibalab/ANDC) to compress selected fields, transfo
 
 ## Install
 
-Start with **Unity 2022.3**, [TSMP Core 1.2.0](https://github.com/kibalab/TSMP-Core/releases/tag/v1.2.0) and a codec such as [Luma4](https://github.com/kibalab/TSMPCodec-Luma4). The adapter is not a standalone codec.
+Start with **Unity 2022.3**, [TSMP Core 1.3.0](https://github.com/kibalab/TSMP-Core/releases/tag/v1.3.0) and a codec such as [Luma4](https://github.com/kibalab/TSMPCodec-Luma4). The adapter is not a standalone codec.
 
-- **[VPM](https://vpm.kiba.red/) or a UPM registry:** Install Core and a codec. If the registry supplies both dependencies, Core pulls in the adapter (`com.kibalab.tsmp.compression.andc`), which pulls in ANDC (`com.kibalab.andc`). In VPM, update the adapter to 0.1.1 to request ANDC 0.2.1 or later. In UPM, Core 1.2.0 requests adapter 0.1.0. To use this patch, add adapter 0.1.1 directly to your project. It requests ANDC 0.2.1.
+- **[VPM](https://vpm.kiba.red/) or UPM registry:** Install Core 1.3.0 and a codec. Core requests adapter 0.2.0, which requests ANDC 0.3.0. These are minimum versions in VPM and exact dependencies in UPM. Remove older direct pins or update them together.
 - **Local UPM packages:** Add [all four package paths](https://kibalab.github.io/TSMP-Core/getting-started/installation/?platform=unity#package-installation) to the project's `Packages/manifest.json` together.
 
 **Update receivers first.** Older decoders can reject an entire frame containing a compressed field. Rebuild receiving shaders before sending new pose formats.
@@ -89,7 +89,9 @@ When fallback is disabled or the standard value also exceeds the active limit, n
 
 For fixed-length arrays choose **Layout → Bounded Compact** on both sides. This uses ANDC Compact/2 and saves 12 bytes per update on the [128-channel fixture](Validation~/Results.md#numeric-field-measurements). With that model, range 0–1 and error .002, a 148 B field budget covers the 141 B packed packet plus the 7 B prefix. It cannot fit a full raw fallback. Use Standard (the default) for changing lengths. Receivers reject a different schema.
 
-An Adaptive pose that misses a constrained packet budget tries FitBudget before giving up. This costs additional CPU only on failure. With a recent native TSMP encoder, **Network → Fit Remaining Payload** also offers one oversized field the remaining frame space. It is off by default. See [measured tradeoffs](Validation~/Results.md#shared-payload-retry).
+**Optional 8-bit corrections.** Update CPU receivers and rebuild receiving shaders with ANDC 0.3.0 first. Enable **Quantize Corrections** on the sender's numeric ANDV importer, not the field profile. The default is off. This permits [control 28](https://kibalab.github.io/ANDC/packets/#numeric-corrections) for eligible Bounded Compact arrays, not rotations. On the same fixture the mean NetworkFrame shrank from 61.64 to 59.47 B, but the peak remained 173 B (148 B value + 25 B framing). This profile accepts one model, not a list of predictors.
+
+An Adaptive pose that misses a constrained packet budget tries FitBudget before giving up. This costs additional CPU only on failure. In TSMP Core 1.3.0 on native Unity, **Network → Fit Remaining Payload** also offers one oversized field the remaining frame space. It is off by default. See [measured tradeoffs](Validation~/Results.md#shared-payload-retry).
 
 ## Receiver compatibility
 

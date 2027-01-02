@@ -8,9 +8,9 @@ TSMP가 텍스처를 만들기 전에 선택한 필드, Transform 배열, 휴머
 
 ## 설치
 
-Unity 2022.3에서 [TSMP Core 1.2.0](https://github.com/kibalab/TSMP-Core/releases/tag/v1.2.0)과 [Luma4](https://github.com/kibalab/TSMPCodec-Luma4) 같은 코덱을 설치합니다. 이 어댑터는 영상 코덱이 아닙니다.
+Unity 2022.3에서 [TSMP Core 1.3.0](https://github.com/kibalab/TSMP-Core/releases/tag/v1.3.0)과 [Luma4](https://github.com/kibalab/TSMPCodec-Luma4) 같은 코덱을 설치합니다. 이 어댑터는 영상 코덱이 아닙니다.
 
-- **[VPM](https://vpm.kiba.red/) 또는 UPM 레지스트리**: 등록된 패키지가 모두 있으면 Core가 어댑터(`com.kibalab.tsmp.compression.andc`)를, 어댑터가 ANDC(`com.kibalab.andc`)를 설치합니다. VPM에서 어댑터를 0.1.1로 업데이트하면 ANDC 0.2.1 이상을 요청합니다. UPM에서 Core 1.2.0은 어댑터 0.1.0을 요청하므로 이번 패치를 사용하려면 프로젝트에 어댑터 0.1.1을 직접 추가하세요. 이 버전은 ANDC 0.2.1을 요청합니다.
+- **[VPM](https://vpm.kiba.red/) 또는 UPM 레지스트리**: Core 1.3.0과 코덱을 설치합니다. Core는 어댑터 0.2.0을, 어댑터는 ANDC 0.3.0을 요청합니다. VPM에서는 최소 버전이고 UPM에서는 지정 버전입니다. 예전에 직접 고정한 버전이 있다면 함께 올리거나 고정을 해제하세요.
 - **로컬 UPM**: 프로젝트의 `Packages/manifest.json`에 [네 패키지 경로](https://kibalab.github.io/TSMP-Core/ko/getting-started/installation/?platform=unity#package-installation)를 한 번에 추가하세요.
 
 **수신측부터 업데이트하세요.** 구형 디코더는 압축된 필드 하나만 있어도 프레임 전체를 거부할 수 있습니다. 새 포즈 형식을 보내기 전에 수신 셰이더도 다시 빌드하세요.
@@ -86,6 +86,8 @@ public sealed class StageLightSync : TSMPNetworkBehaviour
 대체 전송을 끄거나 표준 형식도 제한을 넘으면 해당 값은 이번 전송에서 빠집니다. 다른 필드는 계속 보낼 수 있습니다. 압축 전용 셰이더라면 대체 전송을 끄거나 두 형식을 모두 읽도록 구현하세요.
 
 길이가 고정된 배열은 양쪽에서 **Layout → Bounded Compact**를 선택하세요. ANDC Compact/2를 사용해 [128채널 시험](Validation~/Results.md#numeric-field-measurements)에서 매번 12 B를 절약했습니다. 해당 모델의 범위가 0~1이고 오차가 0.002면 패킹 141 B와 헤더 7 B에 필드 예산 148 B가 필요합니다. 원본 대체 전송까지 가능한 예산은 아닙니다. 길이가 변하면 기본값인 Standard를 사용하세요. 수신 측은 다른 스키마를 거부합니다.
+
+**8비트 보정 옵션.** 먼저 수신 CPU 코드와 셰이더를 ANDC 0.3.0으로 갱신하고 다시 빌드하세요. 송신 측 필드 프로필이 아니라 숫자 ANDV 임포터에서 **Quantize Corrections**를 켭니다. 기본은 꺼짐입니다. 조건을 충족한 Bounded Compact 배열에 [제어값 28](https://kibalab.github.io/ANDC/ko/packets/#numeric-corrections)을 허용하며 회전에는 적용하지 않습니다. 같은 시험에서 NetworkFrame 평균은 61.64 B에서 59.47 B로 줄었지만 최대는 173 B(값 148 B + 프레임 구성 25 B)였습니다. 필드 프로필에는 모델 하나만 지정할 수 있습니다.
 
 Adaptive 포즈가 지정한 패킷 상한을 넘으면 포기하기 전에 FitBudget을 시도합니다. 실패한 경우에만 CPU 비용이 추가됩니다. 이 기능을 지원하는 일반 Unity 송신기에서 **Network → Fit Remaining Payload**를 켜면 프레임 잔여 공간을 초과한 필드 하나를 더 작은 예산으로 재시도합니다. 기본은 꺼짐입니다. [측정 결과](Validation~/Results.md#shared-payload-retry)를 참고하세요.
 
