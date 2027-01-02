@@ -93,6 +93,8 @@ public sealed class StageLightSync : TSMPNetworkBehaviour
 
 Adaptive 포즈가 지정한 패킷 상한을 넘으면 포기하기 전에 FitBudget을 시도합니다. 실패한 경우에만 CPU 비용이 추가됩니다. 이 기능을 지원하는 일반 Unity 송신기에서 **Network → Fit Remaining Payload**를 켜면 프레임 잔여 공간을 초과한 필드 하나를 더 작은 예산으로 재시도합니다. 기본은 꺼짐입니다. [측정 결과](Validation~/Results.md#shared-payload-retry)를 참고하세요.
 
+**ANDC > Profile Analyzer**가 있으면 **TSMP NetworkFrame (one field)**을 선택하세요. 포즈 값 166B에는 패킷 제한 160B, 숫자 값 148B에는 141B를 입력합니다. 비교에는 단일 필드 구성 25B와 포즈 6B 또는 숫자 7B가 추가됩니다. 기준 포즈는 Hips 회전 하나와 전체 루트 모션을 포함합니다. 비디오 프레임 전체나 다른 필드와의 경쟁을 모사하지는 않습니다. Q8은 기본 모델의 임포터 설정과 맞추세요. 프리셋은 어댑터의 FitBudget 재시도를 켭니다.
+
 ## 수신 호환성
 
 일반 Unity가 송신하는 **압축된 값** 기준입니다.

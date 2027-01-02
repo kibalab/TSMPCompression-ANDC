@@ -93,6 +93,8 @@ public sealed class StageLightSync : TSMPNetworkBehaviour
 
 Adaptive のポーズが指定したパケット上限に収まらない場合、FitBudget を試します。追加の CPU 負荷は失敗時だけです。対応する通常の Unity 送信側で **Network → Fit Remaining Payload** を有効にすると、残り容量に収まらないフィールドを一つだけ小さい予算で再試行します。初期値はオフです。[実測値](Validation~/Results.md#shared-payload-retry)を参照してください。
 
+**ANDC > Profile Analyzer** がある場合、**TSMP NetworkFrame (one field)** を選びます。ポーズ値 166 B には上限 160 B、数値 148 B には 141 B を指定します。単一フィールドの構成 25 B とポーズ 6 B または数値 7 B を加えて比較します。基準ポーズは Hips の回転 1 個とルートモーション全体を含みます。映像フレーム全体や他フィールドとの競合の再現ではありません。Q8 は先頭モデルのインポーターと合わせます。この設定ではアダプターの FitBudget 再試行が有効です。
+
 ## 受信環境
 
 通常の Unity から送る**圧縮済みの値**を対象にしています。

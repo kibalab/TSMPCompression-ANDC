@@ -1,5 +1,14 @@
 # Integration checks
 
+## Analyzer framing
+
+With the analyzer installed, run `FramingProbe.Run` after preparing both model sets.
+For 1,200 numeric frames with corrections stored as floats, the estimated mean
+61.64 B, P99 173 B and peak 173 B matched actual single-field payloads. For 6,179
+poses the grouped 160 B trial estimated mean 173.31 B and peak 190 B including
+31 B framing; the uncompressed TSMP reference was 358 B. This trial starts cold;
+the comparison below starts after 64 warmup frames.
+
 ## Model selection
 
 Run `Prepare.ps1` after generating Extended128, Calibrated128 and generalization.andcposes

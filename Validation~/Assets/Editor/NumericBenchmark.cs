@@ -89,7 +89,7 @@ public static class NumericBenchmark
             for (int i = 0; i < values.Length; i++) values[i] = (float)(.5 + .49 * Math.Sin(i * i + time));
     }
 
-    private static void Compare(string label, ANDCFieldCompression profile)
+    internal static int[] Compare(string label, ANDCFieldCompression profile)
     {
         using var loop = new PoseLoopback();
         var tx = new GameObject("TX").AddComponent<NumericSource>();
@@ -148,5 +148,6 @@ public static class NumericBenchmark
         Debug.Log($"ANDC numeric {label} frames={Samples} min/mean/p95/p99/max={sizes[0]}/{(double)sum/Samples:F2}/" +
             $"{sizes[1139]}/{sizes[1187]}/{sizes[1199]} worst={worst:F7} txUs={send*us:F2} rxUs={receive*us:F2}");
         Require(worst <= (profile ? profile.maxError : 0), "Error bound exceeded");
+        return sizes;
     }
 }
