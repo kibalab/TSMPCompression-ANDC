@@ -43,6 +43,14 @@ The 12 B saving is not a speedup. `NumericGpuProbe.Run` checked both layouts at
 frames 1, 25, 100 and 101 through Luma4 and channel 0. All 1,024 GPU values differed
 from the CPU by less than .00001 and from the source by at most .001945.
 
+With ANDC 0.3.0, enable **Quantize Corrections** on the numeric `Lights.andc`
+importer, apply and repeat both probes. The compact NetworkFrame size in this
+run was 57 / 59.47 / 57 / 105 / 173 B, maximum error .0019997. Frame 25
+fell from 173 to 99 B and frame 100 still took 173 B. These sizes include
+25 B of NetworkFrame overhead for this one-field example. The 148 B value
+limit covers the 7 B provider prefix plus the 141 B packed ANDC body.
+Neither the mean nor p99 guarantees delivery under a smaller limit.
+
 ## Typed field integration
 
 Core `1c6109c`, adapter `ad65455`, Unity 2022.3.22f1, Windows x64,
