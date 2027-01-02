@@ -31,8 +31,14 @@ namespace K13A.TSMP.Compression
                 if (!Valid(q)) return false;
                 _joints[i] = q;
             }
-            return _frame.TrySet(0, source.RootPosition) && _frame.TrySet(1, source.RootRotation) &&
-                   _frame.TrySetArray(2, _joints) && _stream.TryEncode(_frame, destination, offset, capacity, out written);
+            if (!_frame.TrySet(0, source.RootPosition) || !_frame.TrySet(1, source.RootRotation) ||
+                !_frame.TrySetArray(2, _joints)) return false;
+            if (_stream.TryEncode(_frame, destination, offset, capacity, out written)) return true;
+            if (_stream.Search != PoseSearch.Adaptive || capacity >= MaxPacketSize ||
+                capacity < _frame.Schema.MinPacketSize) return false;
+            _stream.Search = PoseSearch.FitBudget;
+            try { return _stream.TryEncode(_frame, destination, offset, capacity, out written); }
+            finally { _stream.Search = PoseSearch.Adaptive; }
         }
 
         public override bool TryDecompress(byte[] source, int offset, int length, PoseData destination)

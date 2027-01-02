@@ -87,6 +87,8 @@ public sealed class StageLightSync : TSMPNetworkBehaviour
 
 固定長配列は両側で **Layout → Bounded Compact** を選択できます。ANDC Compact/2 を使い、[128 チャンネルの試験](Validation~/Results.md#numeric-field-measurements)では毎回 12 B 削減できました。このモデルで範囲が 0～1、誤差が 0.002 なら、パックした 141 B とヘッダー 7 B に対してフィールド上限は 148 B です。元の配列はこの上限に収まりません。長さが変わる場合は既定の Standard を使ってください。受信側は異なるスキーマを拒否します。
 
+Adaptive のポーズが指定したパケット上限に収まらない場合、FitBudget を試します。追加の CPU 負荷は失敗時だけです。対応する通常の Unity 送信側で **Network → Fit Remaining Payload** を有効にすると、残り容量に収まらないフィールドを一つだけ小さい予算で再試行します。初期値はオフです。[実測値](Validation~/Results.md#shared-payload-retry)を参照してください。
+
 ## 受信環境
 
 通常の Unity から送る**圧縮済みの値**を対象にしています。

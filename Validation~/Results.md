@@ -1,5 +1,23 @@
 # Integration checks
 
+## Shared payload retry
+
+`FrameBudgetProbe.Run` uses four independent senders with the same synchronized holdout
+motion, 51 joints, Linear128 Adaptive, 0.25 degrees. Unity 2022.3.22f1 Editor, Windows,
+64 warmups then 1,200 frames per row. Times include native capture, compression, payload
+build and commit, not textures or transport. Decoding every emitted pose measured at most
+0.249660 degrees. Counts are scheduled fields, not received video frames.
+
+| NetworkFrame cap | Poses sent / 4,800, off → on | Complete frames / 1,200 | Mean send us |
+| --- | --- | --- | --- |
+| 1,024 B | 4,800 → 4,800 | 1,200 → 1,200 | 280.82 → 281.73 |
+| 600 B | 4,632 → 4,669 | 1,032 → 1,069 | 279.01 → 295.92 |
+| 560 B | 3,600 → 3,600 | 0 → 0 | 279.20 → 283.44 |
+
+At 600 B one retry reduced deferrals from 168 to 131 (+6.1% send time).
+It cannot reclaim earlier fields or guarantee that a severely undersized frame will fit.
+Use a Core with `EncoderNativeSendState.FitRemainingPayload` to run the comparison.
+
 ## Numeric field measurements
 
 Run `NumericBenchmark.Run` with the ANDC validation fixture `Generated/Lights.andc` copied by

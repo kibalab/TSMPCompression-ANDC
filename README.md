@@ -89,6 +89,8 @@ When fallback is disabled or the standard value also exceeds the active limit, n
 
 For fixed-length arrays choose **Layout → Bounded Compact** on both sides. This uses ANDC Compact/2 and saves 12 bytes per update on the [128-channel fixture](Validation~/Results.md#numeric-field-measurements). With that model, range 0–1 and error .002, a 148 B field budget covers the 141 B packed packet plus the 7 B prefix. It cannot fit a full raw fallback. Use Standard (the default) for changing lengths. Receivers reject a different schema.
 
+An Adaptive pose that misses a constrained packet budget tries FitBudget before giving up. This costs additional CPU only on failure. With a recent native TSMP encoder, **Network → Fit Remaining Payload** also offers one oversized field the remaining frame space. It is off by default. See [measured tradeoffs](Validation~/Results.md#shared-payload-retry).
+
 ## Receiver compatibility
 
 These are read paths for **compressed** data sent by native Unity.
