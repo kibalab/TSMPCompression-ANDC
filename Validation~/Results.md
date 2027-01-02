@@ -1,5 +1,23 @@
 # Integration checks
 
+## Numeric field measurements
+
+Run `NumericBenchmark.Run` with the ANDC validation fixture `Generated/Lights.andc` copied by
+`Prepare.ps1`. Unity 2022.3.22f1 Editor, Windows D3D11, 128 warmups then 1,200 independent
+updates from the synthetic lighting holdout. One TransSync field per NetworkFrame, always sent.
+Timing means cover native payload build/commit and application, not texture I/O or transport.
+Sizes include the TSMP envelope. Timings vary across executions.
+
+| Configuration | Min / mean / p95 / p99 / max B | Max error | Send / apply us |
+| --- | --- | ---: | ---: |
+| Raw | 537 / 537 / 537 / 537 / 537 | 0 | 4.74 / 12.66 |
+| Default | 313 / 313 / 313 / 313 / 313 | .0009766 | 13.04 / 13.62 |
+| Packed [0,1], .002 | 185 / 185 / 185 / 185 / 185 | .0019608 | 12.20 / 12.68 |
+| Same range and tolerance, vector model | 69 / 73.64 / 69 / 185 / 185 | .0019858 | 15.17 / 14.81 |
+
+All values were applied. The model reduces the mean by 60.2% vs range-matched packing,
+at extra CPU cost. It does not reduce peak size on this input.
+
 ## Typed field integration
 
 Core `1c6109c`, adapter `ad65455`, Unity 2022.3.22f1, Windows x64,
