@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
+using K13A.ANDC;
 using K13A.TSMP;
 using K13A.TSMP.Compression;
 using K13A.TSMP.Udon;
+using UnityEditor;
 using UnityEngine;
 using static IntegrationProbe;
 using Debug = UnityEngine.Debug;
@@ -22,6 +24,26 @@ public static class NumericBenchmark
         profile.range = Vector2.up;
         profile.maxError = .002f;
         Compare("packed", profile);
+        profile.model = AssetDatabase.LoadAssetAtPath<ANDCVectorModel>("Assets/Fixtures/Lights.andc");
+        Require(profile.model, "Run Prepare.ps1 with a generated Lights.andc fixture");
+        CheckSchema(profile);
+        Compare("model", profile);
+        UnityEngine.Object.DestroyImmediate(profile);
+    }
+
+    private static void CheckSchema(ANDCFieldCompression profile)
+    {
+        ANDCSchema Schema(NetworkValueType type, int capacity, bool exact = false) =>
+            profile.CreateSchema(new CompressionFieldDescriptor("values", type,
+                new CompressableAttribute { Capacity = capacity, Lossless = exact }));
+        Require(Schema(NetworkValueType.Float32Array, 0)[0].capacity == 128, "automatic capacity");
+        Require(Schema(NetworkValueType.Vector2Array, 64)[0].model == profile.model, "vector capacity");
+        Require(!Schema(NetworkValueType.Float32Array, 128, true)[0].model, "lossless policy");
+        Require(!Schema(NetworkValueType.Float32, 1)[0].model, "scalar policy");
+        var bad = new CompressionFieldDescriptor("values", NetworkValueType.Float32Array,
+            new CompressableAttribute { Capacity = 129 });
+        Require(!profile.TryCreateContext(bad, out _, out string error) && !string.IsNullOrEmpty(error),
+            "wrong model shape");
     }
 
     public static void Fill(float[] values, int frame)
