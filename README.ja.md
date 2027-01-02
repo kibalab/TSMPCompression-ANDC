@@ -87,7 +87,9 @@ public sealed class StageLightSync : TSMPNetworkBehaviour
 
 固定長配列は両側で **Layout → Bounded Compact** を選択できます。ANDC Compact/2 を使い、[128 チャンネルの試験](Validation~/Results.md#numeric-field-measurements)では毎回 12 B 削減できました。このモデルで範囲が 0～1、誤差が 0.002 なら、パックした 141 B とヘッダー 7 B に対してフィールド上限は 148 B です。元の配列はこの上限に収まりません。長さが変わる場合は既定の Standard を使ってください。受信側は異なるスキーマを拒否します。
 
-**8 ビット補正（任意）。** 先に受信側の CPU コードとシェーダーを ANDC 0.3.0 で更新し、再ビルドします。送信側のフィールド設定ではなく数値 ANDV インポーターで **Quantize Corrections** を有効にします。既定はオフです。条件を満たす Bounded Compact 配列で[制御値 28](https://kibalab.github.io/ANDC/ja/packets/#numeric-corrections) を許可します。回転は対象外です。同じ試験で NetworkFrame の平均は 61.64 B から 59.47 B に減りましたが、最大は 173 B（値 148 B + フレーム構成 25 B）のままでした。フィールド設定に指定できるモデルは 1 個です。
+**8 ビット補正（任意）。** 先に受信側の CPU コードとシェーダーを ANDC 0.3.0 で更新し、再ビルドします。送信側のフィールド設定ではなく数値 ANDV インポーターで **Quantize Corrections** を有効にします。既定はオフです。条件を満たす Bounded Compact 配列で[制御値 28](https://kibalab.github.io/ANDC/ja/packets/#numeric-corrections) を許可します。回転は対象外です。同じ試験で NetworkFrame の平均は 61.64 B から 59.47 B に減りましたが、最大は 173 B（値 148 B + フレーム構成 25 B）のままでした。
+
+**複数モデル。** 誤差制限付きポーズまたは Bounded Compact 配列では、Model に加えて **Alternatives** に最大 3 個の異なるモデルを指定できます。関節順または配列サイズ、範囲とフィールド設定を合わせます。送信前に受信側にも同じモデル一式を導入し、シェーダーレイアウトを再生成してください。**Selection Interval** の既定値は 30 回です。選択中のモデルが予算を超える場合も再探索します。毎回比較するには 1 を指定します。間隔を長くすると CPU 負荷は下がりますが最大サイズは保証されません。バイト制限は別に設定します。[ダンスでの比較](Validation~/Results.md#model-selection)
 
 Adaptive のポーズが指定したパケット上限に収まらない場合、FitBudget を試します。追加の CPU 負荷は失敗時だけです。対応する通常の Unity 送信側で **Network → Fit Remaining Payload** を有効にすると、残り容量に収まらないフィールドを一つだけ小さい予算で再試行します。初期値はオフです。[実測値](Validation~/Results.md#shared-payload-retry)を参照してください。
 

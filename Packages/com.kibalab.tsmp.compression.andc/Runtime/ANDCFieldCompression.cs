@@ -16,6 +16,10 @@ namespace K13A.TSMP.Compression
         public ANDCVectorModel model;
         [Tooltip("Bounded Compact/2 requires a model and exactly one full-length numeric array.")]
         public ANDCFieldLayout layout;
+        [Tooltip("Bounded Compact only. Add up to three models with identical channel order on both peers.")]
+        public ANDCVectorModel[] alternatives = Array.Empty<ANDCVectorModel>();
+        [Min(1), Tooltip("Encodes between searches. Set to 1 to compare all predictors on every encode.")]
+        public int selectionInterval = 30;
         [Min(1)] public int arrayCapacity = 256;
         [Min(2)] public int stringBytes = 1024;
         public Vector2 range = new Vector2(-64, 64);
@@ -41,6 +45,9 @@ namespace K13A.TSMP.Compression
                 field.maximum = range.y;
                 field.tolerance = scalar == FieldType.Quaternion ? maxDegrees : maxError;
                 if (descriptor.MaxError > 0) field.tolerance = Math.Min(field.tolerance, descriptor.MaxError);
+                bool multiple = alternatives != null && alternatives.Length > 0;
+                if (type != scalar && multiple && layout != ANDCFieldLayout.BoundedCompact)
+                    throw new ArgumentException("Alternative models require Bounded Compact: " + descriptor.Key);
                 if (type != scalar && layout == ANDCFieldLayout.BoundedCompact && !model)
                     throw new ArgumentException("Bounded Compact/2 needs a vector model: " + descriptor.Key);
                 if (model && type != scalar)
@@ -58,7 +65,13 @@ namespace K13A.TSMP.Compression
                         throw new ArgumentException("The ANDC model does not match the array type or capacity: " + descriptor.Key);
                     field.model = model;
                     if (layout == ANDCFieldLayout.BoundedCompact)
-                        return ANDCSchema.BoundedCompact(DecoderTarget.Gpu, field);
+                    {
+                        var schema = ANDCSchema.BoundedCompact(DecoderTarget.Gpu, field);
+                        if (!multiple) return schema;
+                        foreach (var candidate in alternatives)
+                            if (!candidate) throw new ArgumentException("Assign all alternative models: " + descriptor.Key);
+                        return schema.WithAlternatives(alternatives);
+                    }
                 }
             }
             return new ANDCSchema(DecoderTarget.Gpu, field);
@@ -72,7 +85,7 @@ namespace K13A.TSMP.Compression
         {
             try
             {
-                context = new FieldContext(CreateSchema(field));
+                context = new FieldContext(CreateSchema(field), Math.Max(1, selectionInterval));
                 error = null;
                 return true;
             }

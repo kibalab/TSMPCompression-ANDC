@@ -87,7 +87,9 @@ public sealed class StageLightSync : TSMPNetworkBehaviour
 
 길이가 고정된 배열은 양쪽에서 **Layout → Bounded Compact**를 선택하세요. ANDC Compact/2를 사용해 [128채널 시험](Validation~/Results.md#numeric-field-measurements)에서 매번 12 B를 절약했습니다. 해당 모델의 범위가 0~1이고 오차가 0.002면 패킹 141 B와 헤더 7 B에 필드 예산 148 B가 필요합니다. 원본 대체 전송까지 가능한 예산은 아닙니다. 길이가 변하면 기본값인 Standard를 사용하세요. 수신 측은 다른 스키마를 거부합니다.
 
-**8비트 보정 옵션.** 먼저 수신 CPU 코드와 셰이더를 ANDC 0.3.0으로 갱신하고 다시 빌드하세요. 송신 측 필드 프로필이 아니라 숫자 ANDV 임포터에서 **Quantize Corrections**를 켭니다. 기본은 꺼짐입니다. 조건을 충족한 Bounded Compact 배열에 [제어값 28](https://kibalab.github.io/ANDC/ko/packets/#numeric-corrections)을 허용하며 회전에는 적용하지 않습니다. 같은 시험에서 NetworkFrame 평균은 61.64 B에서 59.47 B로 줄었지만 최대는 173 B(값 148 B + 프레임 구성 25 B)였습니다. 필드 프로필에는 모델 하나만 지정할 수 있습니다.
+**8비트 보정 옵션.** 먼저 수신 CPU 코드와 셰이더를 ANDC 0.3.0으로 갱신하고 다시 빌드하세요. 송신 측 필드 프로필이 아니라 숫자 ANDV 임포터에서 **Quantize Corrections**를 켭니다. 기본은 꺼짐입니다. 조건을 충족한 Bounded Compact 배열에 [제어값 28](https://kibalab.github.io/ANDC/ko/packets/#numeric-corrections)을 허용하며 회전에는 적용하지 않습니다. 같은 시험에서 NetworkFrame 평균은 61.64 B에서 59.47 B로 줄었지만 최대는 173 B(값 148 B + 프레임 구성 25 B)였습니다.
+
+**복수 모델.** 오차 제한 포즈 또는 Bounded Compact 배열의 Model 외에 **Alternatives**에 서로 다른 모델을 최대 3개 추가할 수 있습니다. 관절 순서 또는 배열 크기, 범위와 필드 설정을 맞추세요. 송신 전에 수신 측에도 같은 모델 세트를 설치하고 셰이더 레이아웃을 다시 생성하세요. **Selection Interval**은 기본 30회이며 선택된 모델이 예산을 초과하면 그 전에도 다시 탐색합니다. 매번 비교하려면 1로 설정하세요. 간격을 늘리면 CPU 비용이 줄지만 최대 크기가 보장되지는 않습니다. 바이트 제한은 별도로 설정하세요. [댄스 비교 결과](Validation~/Results.md#model-selection)
 
 Adaptive 포즈가 지정한 패킷 상한을 넘으면 포기하기 전에 FitBudget을 시도합니다. 실패한 경우에만 CPU 비용이 추가됩니다. 이 기능을 지원하는 일반 Unity 송신기에서 **Network → Fit Remaining Payload**를 켜면 프레임 잔여 공간을 초과한 필드 하나를 더 작은 예산으로 재시도합니다. 기본은 꺼짐입니다. [측정 결과](Validation~/Results.md#shared-payload-retry)를 참고하세요.
 

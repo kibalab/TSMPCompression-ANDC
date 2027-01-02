@@ -65,9 +65,11 @@ public sealed class PoseLoopback : FieldTestRig, IDisposable
             SessionState.EraseString("CompressionProbe");
             if (test == "Pose") Start(Check());
             if (test == "GPU") Start(PaletteProbe.Check());
+            if (test == "MultiGPU") Start(PaletteProbe.Check(true));
             if (test == "Arrays") Start(ArrayProbe.Check());
             if (test == "Fields") Start(FieldProbe.Check());
             if (test == "Numeric") Start(NumericGpuProbe.Check());
+            if (test == "MultiNumeric") Start(NumericGpuProbe.Check(true));
         };
     }
 

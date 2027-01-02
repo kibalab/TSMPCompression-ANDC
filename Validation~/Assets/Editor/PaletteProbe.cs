@@ -47,7 +47,10 @@ public static class PaletteProbe
             throw new NotSupportedException();
     }
 
-    public static void Run()
+    public static void Run() => Bake(false);
+    public static void Multi() => Bake(true);
+
+    private static void Bake(bool multi)
     {
         foreach (string shader in new[] { "Hidden/TSMP/ANDC Validate Pose", "Hidden/TSMP/ANDC Pose Palette" })
         {
@@ -55,7 +58,7 @@ public static class PaletteProbe
             Require(s && s.isSupported && !ShaderUtil.ShaderHasError(s), shader);
         }
         var rig = PoseLoopback.Rig();
-        var profile = Profile();
+        var profile = multi ? ModelSelectionProbe.Group(true) : Profile();
         var renderer = new GameObject("Weighted hand").AddComponent<SkinnedMeshRenderer>();
         renderer.transform.SetParent(rig.transform, false);
         var hand = rig.animator.GetBoneTransform(Joint);
@@ -79,7 +82,7 @@ public static class PaletteProbe
         Object.DestroyImmediate(profile);
         CreateFieldProbe();
         AssetDatabase.ImportAsset(Asset);
-        PoseLoopback.Enter("GPU");
+        PoseLoopback.Enter(multi ? "MultiGPU" : "GPU");
     }
 
     private static void CreateFieldProbe()
@@ -112,16 +115,16 @@ public static class PaletteProbe
 
     private static Quaternion Rotation(Vector4 v) => new Quaternion(v.x, v.y, v.z, v.w);
 
-    public static IEnumerator<int> Check()
+    public static IEnumerator<int> Check(bool multi = false)
     {
         using var loop = new PoseLoopback();
         loop.Decoder.shaderChannel = ShaderReceiveChannel.Channel0;
         var a = PoseLoopback.Rig();
         var b = PoseLoopback.Rig();
-        var profile = Profile();
+        var profile = multi ? ModelSelectionProbe.Group(false) : Profile();
         var corrupt = ScriptableObject.CreateInstance<CorruptProfile>();
         corrupt.source = profile;
-        b.compression = Profile();
+        b.compression = multi ? ModelSelectionProbe.Group(true) : Profile();
         var source = new GameObject("Fields").AddComponent<FieldSource>();
         var target = new GameObject("Received").AddComponent<FieldSource>();
         loop.Bind(new TSMPNetworkBehaviour[] { a, source }, new TSMPNetworkBehaviour[] { b, target });

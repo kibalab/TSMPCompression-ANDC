@@ -1,5 +1,32 @@
 # Integration checks
 
+## Model selection
+
+Run `Prepare.ps1` after generating Extended128, Calibrated128 and generalization.andcposes
+in the ANDC validation project. Use `-executeMethod ModelSelectionProbe.Run` in Unity
+2022.3.22f1 (Windows Editor). This measures the adapter, including its FitBudget retry,
+not just the codec. The same 6,179 held-out dance frames, 51 joints, identity hips,
+0.25 degree bound and 64 warmups are used for every row. Bytes exclude the 6-byte
+pose wrapper; time is per encode, not capture, rendering or transmission.
+
+| Models | Limit (B) | Accepted | Mean / peak (B) | Encode (us) |
+|---|---:|---:|---:|---:|
+| Linear128 | none | 6179 | 146.34 / 181 | 64.10 |
+| Extended128 | none | 6179 | 141.31 / 166 | 64.16 |
+| Three, every 30 | none | 6179 | 142.59 / 192 | 68.46 |
+| Three, every 1 | none | 6179 | 140.45 / 158 | 186.34 |
+| Linear128 | 160 | 6157 | 146.19 / 159 | 65.20 |
+| Extended128 | 160 | 6175 | 141.26 / 159 | 64.48 |
+| Three, every 30 | 160 | 6179 | 142.36 / 159 | 68.01 |
+| Three, every 1 | 160 | 6179 | 140.45 / 158 | 186.43 |
+
+The group adds Extended128 and Calibrated128 to Linear128. Reported sizes cover
+accepted packets only. Worst angular error was 0.249746 degrees. Without a hard limit,
+periodic selection actually increased the maximum on this recording.
+For GPU loopback use `PaletteProbe.Multi` and `NumericGpuProbe.Multi` without `-quit`.
+The latter also needs a distinct 128-channel model named ChannelLights.andc in
+Assets/Generated before preparation (fit 36 bytes on lights-train.csv).
+
 ## Shared payload retry
 
 `FrameBudgetProbe.Run` uses four independent senders with the same synchronized holdout
