@@ -11,8 +11,9 @@ using static IntegrationProbe;
 public static class NumericGpuProbe
 {
     public static void Run() => PoseLoopback.Enter("Numeric");
+    public static void Multi() => PoseLoopback.Enter("MultiNumeric");
 
-    public static IEnumerator<int> Check()
+    public static IEnumerator<int> Check(bool multi = false)
     {
         using var loop = new PoseLoopback();
         loop.Decoder.shaderChannel = ShaderReceiveChannel.Channel0;
@@ -23,7 +24,16 @@ public static class NumericGpuProbe
         profile.maxError = .002f;
         profile.model = AssetDatabase.LoadAssetAtPath<ANDCVectorModel>("Assets/Fixtures/Lights.andc");
         Require(profile.model, "Missing Lights.andc");
-        tx.fieldCompression.profile = rx.fieldCompression.profile = profile;
+        var receiver = Object.Instantiate(profile);
+        if (multi)
+        {
+            receiver.model = AssetDatabase.LoadAssetAtPath<ANDCVectorModel>("Assets/Fixtures/ChannelLights.andc");
+            Require(receiver.model, "Missing ChannelLights.andc");
+            receiver.alternatives = new[] { profile.model };
+            profile.alternatives = new[] { receiver.model };
+        }
+        tx.fieldCompression.profile = profile;
+        rx.fieldCompression.profile = receiver;
         tx.fieldCompression.mode = rx.fieldCompression.mode = FieldCompressionMode.Profile;
         loop.Bind(new TSMPNetworkBehaviour[] { tx }, new TSMPNetworkBehaviour[] { rx });
         var field = TransSyncMetadata.GetOrCreate(null, typeof(NumericSource)).Fields[0];
@@ -36,9 +46,11 @@ public static class NumericGpuProbe
         {
             foreach (var layout in new[] { ANDCFieldLayout.Standard, ANDCFieldLayout.BoundedCompact })
             {
-                profile.layout = layout;
+                if (multi && layout != ANDCFieldLayout.BoundedCompact) continue;
+                profile.layout = receiver.layout = layout;
                 profile.Invalidate();
-                var schema = profile.CreateShaderLayout(
+                receiver.Invalidate();
+                var schema = receiver.CreateShaderLayout(
                     new CompressionFieldDescriptor(field.Key, field.ValueType, field.Compression));
                 material.SetTexture("_ANDCSchema", schema);
                 foreach (int frame in new[] { 1, 25, 100, 101 })
@@ -70,6 +82,7 @@ public static class NumericGpuProbe
             RenderTexture.ReleaseTemporary(target);
             Object.DestroyImmediate(material);
             Object.DestroyImmediate(profile);
+            Object.DestroyImmediate(receiver);
             Object.DestroyImmediate(tx.gameObject);
             Object.DestroyImmediate(rx.gameObject);
         }
